@@ -1,0 +1,30 @@
+# Dossiers qu'Unity recrée tout seul
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+/.utmp/
+
+# Compilations et captures de contrôle
+/[Bb]uild/
+/[Bb]uilds/
+/Screenshots/
+*.apk
+*.aab
+*.unitypackage
+
+# Fichiers générés pour les éditeurs de code
+*.csproj
+*.sln
+*.slnx
+*.user
+*.pidb
+*.suo
+.vs/
+.idea/
+
+# Système
+.DS_Store

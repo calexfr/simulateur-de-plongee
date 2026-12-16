@@ -1,0 +1,2 @@
+using UnityEngine; using System.Linq;
+public static class Dbg { public static string Run(){ var w=GameObject.Find("Épave"); var r=w.GetComponent<MeshRenderer>(); var m=w.GetComponent<MeshFilter>().sharedMesh; int nan=m.isReadable?m.vertices.Count(v=>float.IsNaN(v.x+v.y+v.z)):-1; return $"pos={w.transform.position} bounds={r.bounds} mesh={m.name} local={m.bounds} nan={nan} vis={r.isVisible} static={w.isStatic}"; } }

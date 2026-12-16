@@ -13,17 +13,17 @@ namespace PlongeeVR
         public DiveInput()
         {
             Fins = map.AddAction("Palmes", InputActionType.Value, expectedControlLayout: "Vector2");
-            Fins.AddBinding("<XRController>{LeftHand}/{Primary2DAxis}");
+            Fins.AddBinding("<XRController>{RightHand}/{Primary2DAxis}");
             Fins.AddCompositeBinding("2DVector")
                 .With("Up", "<Keyboard>/w").With("Down", "<Keyboard>/s")
                 .With("Left", "<Keyboard>/a").With("Right", "<Keyboard>/d");
             Turn = map.AddAction("Tourner", InputActionType.Value, expectedControlLayout: "Vector2");
-            Turn.AddBinding("<XRController>{RightHand}/{Primary2DAxis}");
+            Turn.AddBinding("<XRController>{LeftHand}/{Primary2DAxis}");
 
-            Inflate = Button("Gonfler", "<XRController>{RightHand}/{SecondaryButton}", "<Keyboard>/space");
-            Deflate = Button("Purger", "<XRController>{RightHand}/{PrimaryButton}", "<Keyboard>/c");
-            Lamp = Button("Lampe", "<XRController>{LeftHand}/{SecondaryButton}", "<Keyboard>/l");
-            Restart = Button("Recommencer", "<XRController>{LeftHand}/{PrimaryButton}", "<Keyboard>/r");
+            Inflate = Button("Gonfler", "<XRController>{LeftHand}/{SecondaryButton}", "<Keyboard>/space");
+            Deflate = Button("Purger", "<XRController>{LeftHand}/{PrimaryButton}", "<Keyboard>/c");
+            Lamp = Button("Lampe", "<XRController>{RightHand}/{PrimaryButton}", "<Keyboard>/l");
+            Restart = Button("Recommencer", "<XRController>{RightHand}/{SecondaryButton}", "<Keyboard>/r");
             GripLeft = Axis("Prise gauche", "<XRController>{LeftHand}/{Grip}");
             GripRight = Axis("Prise droite", "<XRController>{RightHand}/{Grip}");
             TriggerLeft = Axis("Gachette gauche", "<XRController>{LeftHand}/{Trigger}");

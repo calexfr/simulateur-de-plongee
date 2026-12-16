@@ -50,7 +50,7 @@ namespace PlongeeVR
             Vector3 p0 = body.transform.position + torso * shoulderOffset;
             Vector3 p3 = end.position;
             float reach = Mathf.Max(stiffness, Vector3.Distance(p0, p3) * 0.4f);
-            Vector3 p1 = p0 + torso * new Vector3(0.15f, -1f, 0.3f).normalized * reach;
+            Vector3 p1 = p0 + torso * new Vector3(Mathf.Sign(shoulderOffset.x) * 0.15f, -1f, 0.3f).normalized * reach;
             Vector3 p2 = p3 - end.forward * reach * 0.8f;
 
             transform.SetPositionAndRotation(p0, Quaternion.identity);

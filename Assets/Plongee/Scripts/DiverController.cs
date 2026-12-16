@@ -204,7 +204,7 @@ namespace PlongeeVR
             if ((inflating || deflating) && hapticTimer <= 0f)
             {
                 hapticTimer = 0.1f;
-                Vibrate(XRNode.RightHand, inflating ? 0.35f : 0.18f * PurgeEfficiency, 0.1f);
+                Vibrate(XRNode.LeftHand, inflating ? 0.35f : 0.18f * PurgeEfficiency, 0.1f);
             }
         }
 

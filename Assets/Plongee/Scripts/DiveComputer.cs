@@ -5,7 +5,7 @@ using UnityEngine.XR;
 namespace PlongeeVR
 {
     /// <summary>
-    /// Ordinateur du poignet gauche, disposé comme un Mares Quad Ci : trois lignes séparées par des barres colorées.
+    /// Ordinateur du poignet droit, disposé comme un Mares Quad Ci : trois lignes séparées par des barres colorées.
     /// Profondeur | max — durée | sans palier — pression | temps avant réserve.
     /// </summary>
     public class DiveComputer : MonoBehaviour
@@ -122,7 +122,7 @@ namespace PlongeeVR
             if (!sound || beepTimer > 0f || !diver.Active) return;
             beepTimer = 1.2f;
             beeper.Play();
-            DiverController.Vibrate(XRNode.LeftHand, 0.6f, 0.15f);
+            DiverController.Vibrate(XRNode.RightHand, 0.6f, 0.15f);
         }
     }
 }

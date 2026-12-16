@@ -54,7 +54,7 @@ namespace PlongeeVR
             int minutes = Mathf.FloorToInt(diver.DiveSeconds / 60f), seconds = Mathf.FloorToInt(diver.DiveSeconds % 60f);
             message.text = $"<size=150%><b>{title}</b></size>\n{advice}\n\n"
                 + $"Durée {minutes:00}:{seconds:00}   Max {diver.MaxDepth:0.0} m   Reste {diver.State.TankBar:0} bar\n\n"
-                + "<color=#7FE7FF>Bouton X : nouvelle plongée</color>";
+                + "<color=#7FE7FF>Bouton B : nouvelle plongée</color>";
         }
 
         void Restart()

@@ -3,7 +3,7 @@ using UnityEngine;
 namespace PlongeeVR
 {
     /// <summary>
-    /// Inflateur du gilet tenu dans la main droite. L'air monte : la purge n'est efficace que si l'embout
+    /// Inflateur du gilet tenu dans la main gauche. L'air monte : la purge n'est efficace que si l'embout
     /// est au moins à hauteur d'épaule. Trop bas, il ne s'échappe que quelques bulles et un conseil s'affiche.
     /// </summary>
     [DefaultExecutionOrder(25)]

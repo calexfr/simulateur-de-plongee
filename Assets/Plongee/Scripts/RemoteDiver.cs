@@ -15,6 +15,8 @@ namespace PlongeeVR
         public Renderer vest;
         public ParticleSystem bubbles;
         public TMP_Text label;
+        [Tooltip("Verre de la lampe du binôme, visible quand il l'allume.")]
+        public Renderer lampGlow;
 
         /// <summary>Mêmes couleurs, dans le même ordre, que la page de suivi.</summary>
         public static readonly Color[] Palette =
@@ -84,6 +86,7 @@ namespace PlongeeVR
             var f = new Vector3(p.fx, p.fy, p.fz);
             if (f.sqrMagnitude > 0.01f) forward = f.normalized;
             effort = p.active ? p.effort : 0f;
+            if (lampGlow != null) lampGlow.enabled = p.lamp;
 
             if (lastBreaths >= 0 && p.breaths > lastBreaths && p.active) bubbles.Emit(Random.Range(14, 22));
             lastBreaths = p.breaths;

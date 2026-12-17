@@ -25,7 +25,7 @@ Réalisé avec Unity 6 (6000.3.26f1), URP et OpenXR.
 | Gauche | **Y** | Gonfler la stab (monter) |
 | Gauche | **X** | Purger la stab (descendre), inflateur à hauteur d'épaule |
 | Droite | **Stick** | Palmer vers où l'on regarde |
-| Droite | **A** | Lampe |
+| Droite | **A** | Allumer ou éteindre la lampe, tenue dans la main droite : elle éclaire là où on la pointe |
 | Droite | **B** | Nouvelle plongée, une fois la plongée terminée |
 | Les deux | **Poignées** | Serrer et tirer l'eau pour nager |
 

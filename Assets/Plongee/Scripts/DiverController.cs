@@ -12,7 +12,10 @@ namespace PlongeeVR
         public Transform head;
         public Transform leftHand;
         public Transform rightHand;
+        [Tooltip("Point de départ et direction du faisceau : la tête de la lampe tenue dans la main droite.")]
         public Transform lamp;
+        [Tooltip("Verre de la lampe, visible allumé quand la lampe éclaire.")]
+        public Renderer lampGlow;
         public AudioSource inflateAudio;
 
         [Header("Nage")]
@@ -103,6 +106,7 @@ namespace PlongeeVR
             body.center = transform.InverseTransformPoint(head.position) + Vector3.down * 0.15f;
             UpdateTurn();
             if (Controls.Lamp.WasPressedThisFrame()) LampOn = !LampOn;
+            if (lampGlow != null && lampGlow.enabled != LampOn) lampGlow.enabled = LampOn;
             if (!Active)
             {
                 SetInflateSound(false);

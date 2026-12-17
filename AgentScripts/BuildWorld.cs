@@ -276,7 +276,18 @@ public static class BuildWorld {
     var dc=rig.AddComponent<DiverController>(); dc.head=camGo.transform; dc.leftHand=lh; dc.rightHand=rh; foreach(var (g,l) in new[]{(lg,true),(rg,false)}){ var gh=g.gameObject.AddComponent<GloveHand>(); gh.diver=dc; gh.left=l; }
     var dp=rig.AddComponent<DesktopPreview>(); dp.head=camGo.transform; dp.leftHand=lh; dp.rightHand=rh; dp.leftGlove=lg; dp.rightGlove=rg;
 
-    var lampT=new GameObject("Lampe").transform; lampT.SetParent(camGo.transform,false); lampT.localPosition=new(.11f,.07f,.02f); lampT.localRotation=Quaternion.Euler(4,-3,0); dc.lamp=lampT;
+    // lampe de plongée tenue dans la main droite : le faisceau part de la tête de la lampe, vers où la main la pointe
+    var mGlow=Mat("LampeAllumee","Universal Render Pipeline/Unlit",m=>m.SetColor("_BaseColor",new Color(1f,.95f,.82f)));
+    { Color body=A(new Color(.05f,.05f,.055f)), band=A(new Color(.95f,.72f,.08f)), metal=A(new Color(.62f,.64f,.66f)), glass=A(new Color(.10f,.12f,.14f));
+      var lm=new MD(); lm.Tube(new[]{new Vector3(0,0,-.088f),new Vector3(0,0,-.075f),new Vector3(0,0,.02f),new Vector3(0,0,.05f),new Vector3(0,0,.085f),new Vector3(0,0,.104f)},u=>u<.1f?.0165f:u<.55f?.0185f:u<.72f?.021f:.028f,18,u=>u<.1f?body:u<.5f?body:u<.75f?band:band,false);
+      lm.Tube(new[]{new Vector3(0,0,.100f),new Vector3(0,0,.109f)},u=>.0292f,18,u=>metal,false);
+      void Disc(MD m,float z,float r,Color c){ int ctr=m.Add(new Vector3(0,0,z),Vector3.forward,c); for(int i=0;i<=18;i++){ float a=i*Mathf.PI*2/18; m.Add(new Vector3(Mathf.Cos(a)*r,Mathf.Sin(a)*r,z),Vector3.forward,c); } for(int i=0;i<18;i++) m.Tri(ctr,ctr+1+i,ctr+2+i); }
+      Disc(lm,.106f,.0285f,glass); Disc(lm,-.088f,.0165f,body);
+      lm.Box(new(0,.019f,-.015f),new(.006f,.004f,.012f),band);
+      var torch=GO("Lampe de plongée",rh,Save(lm,"LampeMain"),mGear,false); torch.transform.localPosition=new(0,0,.012f);
+      var gm=new MD(); Disc(gm,0,.024f,Color.white); var glow=GO("Verre allumé",torch.transform,Save(gm,"LampeVerre"),mGlow,false); glow.transform.localPosition=new(0,0,.1075f); var gr=glow.GetComponent<Renderer>(); gr.enabled=false; dc.lampGlow=gr;
+      var lampT=new GameObject("Faisceau").transform; lampT.SetParent(torch.transform,false); lampT.localPosition=new(0,0,.115f); dc.lamp=lampT;
+      rg.GetComponent<GloveHand>().minimumCurl=.72f; }
 
     // inflateur du gilet, main gauche : le corps suit l'axe de la poignee, les boutons sont sous le pouce
     Color blk=A(new Color(.075f,.078f,.085f)), gry=A(new Color(.34f,.35f,.37f)); var inf=new MD(); inf.Tube(new[]{new Vector3(0,0,-.085f),new Vector3(0,0,-.06f),new Vector3(0,0,-.058f),new Vector3(0,0,.03f),new Vector3(0,0,.034f),new Vector3(0,0,.066f)},u=>u<.1f?.016f:u<.3f?.020f:u<.7f?.0165f:.0215f,16,u=>u>.7f?gry:blk); inf.Tube(new[]{new Vector3(0,-.012f,.050f),new Vector3(0,-.042f,.056f),new Vector3(0,-.052f,.058f)},u=>u<.6f?.012f:.016f,12,u=>blk); inf.Tube(new[]{new Vector3(-.012f,0,.045f),new Vector3(-.036f,0,.038f),new Vector3(-.044f,0,.020f)},u=>.008f,10,u=>A(new Color(.62f,.64f,.66f)));
@@ -359,6 +370,8 @@ public static class BuildWorld {
         lm.Box(new(0,-.01f,-1.05f),new(.10f,.012f,.22f),finC); lm.Box(new(0,-.01f,-1.30f),new(.10f,.010f,.05f),finTip);
         GO("Palme",hip,Save(lm,sd<0?"Binome_JambeG":"Binome_JambeD"),mGear,false); if(sd<0) rd.legLeft=hip; else rd.legRight=hip; }
       rd.bubbles=Bubbles(headG.transform,mBub); rd.bubbles.transform.localPosition=new(0,-.05f,.17f);
+      { var bl=new MD(); bl.Tube(new[]{new Vector3(.15f,-.335f,.17f),new Vector3(.15f,-.335f,.30f),new Vector3(.15f,-.335f,.34f)},u=>u<.7f?.02f:.03f,12,u=>u<.7f?A(new Color(.05f,.05f,.055f)):A(new Color(.95f,.72f,.08f)),false); GO("Lampe",root.transform,Save(bl,"Binome_Lampe"),mGear,false);
+        var bg=new MD(); Ell(bg,new(.15f,-.335f,.345f),Vector3.forward,.03f,.027f,Color.white); rd.lampGlow=GO("Lampe allumée",root.transform,Save(bg,"Binome_LampeVerre"),mGlow,false).GetComponent<Renderer>(); rd.lampGlow.enabled=false; }
       rd.label=Text("Étiquette",root.transform,new(0,.45f,0),new(2.2f,.6f),1.0f,"Binôme",TextAlignmentOptions.Center,Color.white); }
     var env=new GameObject("Environnement sous-marin").AddComponent<UnderwaterEnvironment>(); env.causticTexture=caustic; env.sun=sun; env.diver=dc; env.waterSurface=surface.transform;
 

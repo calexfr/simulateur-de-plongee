@@ -30,7 +30,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Caustics: 0.3
-    - _Cull: 2
+    - _Cull: 0
     - _DetailScale: 0.55
     - _DetailStrength: 0.75
     - _Occlusion: 1

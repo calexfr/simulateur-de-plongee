@@ -33,7 +33,7 @@ Material:
     - _Cull: 2
     - _DetailScale: 0.33
     - _DetailStrength: 0.45
-    - _Occlusion: 0
+    - _Occlusion: 1
     - _Sway: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}

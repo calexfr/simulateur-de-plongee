@@ -366,7 +366,7 @@ public static class BuildWorld {
     AudioSource Src(Transform p,string clip,float vol,bool loop,bool play,float spatial=0){ var a=p.gameObject.AddComponent<AudioSource>(); a.clip=clip==null?null:AssetDatabase.LoadAssetAtPath<AudioClip>($"{Root}/Audio/{clip}.wav"); a.volume=vol; a.loop=loop; a.playOnAwake=play; a.spatialBlend=spatial; return a; }
     ui.beeper=Src(comp.transform,"Bip",.5f,false,false,.6f); dc.inflateAudio=Src(rig.transform,"Gilet",.3f,true,false); Src(world,"Ambiance",.35f,true,true); 
     var reg=new GameObject("Détendeur").transform; reg.SetParent(camGo.transform,false); reg.localPosition=new(0,-.11f,.07f); var br=reg.gameObject.AddComponent<Breathing>(); br.diver=dc; br.source=Src(reg,null,.8f,false,false); br.inhale=AssetDatabase.LoadAssetAtPath<AudioClip>(Root+"/Audio/Inspiration.wav"); br.exhale=AssetDatabase.LoadAssetAtPath<AudioClip>(Root+"/Audio/Expiration.wav");
-    br.bubbles=Bubbles(reg,mBub); Snow(camGo.transform,mSnow); Mist(camGo.transform,Mat("Brume","Plongee/Brume",m=>m.SetFloat("_Glow",1.5f)));
+    br.bubbles=Bubbles(reg,mBub); Snow(camGo.transform,mSnow); Mist(camGo.transform,Mat("Brume","Plongee/Brume",m=>m.SetFloat("_Glow",1.5f))); camGo.transform.Find("Voiles de brume").gameObject.AddComponent<MistOcclusion>().viewer=camGo.transform;
     var ds=rig.AddComponent<DiveSession>(); ds.diver=dc; ds.computer=ui; ds.fader=fader.GetComponent<Renderer>(); ds.message=msg;
     var tel=rig.AddComponent<DiveTelemetry>(); tel.diver=dc; tel.computer=ui; tel.session=ds; tel.breathing=br;
 

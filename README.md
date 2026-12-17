@@ -10,6 +10,9 @@ Réalisé avec Unity 6 (6000.3.26f1), URP et OpenXR.
 ## Ce qu'on peut faire
 
 - Descendre le long d'un mouillage jusqu'à environ 20 m, longer un tombant de 280 m et rejoindre une épave.
+- Se glisser dans une arche au pied du tombant : un tunnel de 5,5 m, sombre, habité par un banc de petits poissons.
+- Descendre dans la cheminée : un trou de 3,6 m dans le plateau (5 m) qui plonge sous la roche et ressort
+  sur le tombant vers 17 m. Au-delà de 15 m il y fait noir : la lampe (**A**) révèle alors les couleurs de la roche.
 - Gérer sa flottabilité : l'air de la stab et la combinaison se compriment avec la profondeur.
 - Purger la stab comme en vrai : l'inflateur doit être levé à hauteur d'épaule.
 - Surveiller son ordinateur : profondeur, durée, temps sans palier, pression et temps avant réserve.

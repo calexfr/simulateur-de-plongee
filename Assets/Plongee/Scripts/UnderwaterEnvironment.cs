@@ -20,6 +20,9 @@ namespace PlongeeVR
         static readonly int SunId = Shader.PropertyToID("_DiveSunDir");
         static readonly int LampPosId = Shader.PropertyToID("_DiveLampPos");
         static readonly int LampDirId = Shader.PropertyToID("_DiveLampDir");
+        static readonly int EyeShadowId = Shader.PropertyToID("_DiveEyeShadow");
+
+        float eyeShadow;
 
         void LateUpdate() => Apply();
         void OnEnable() => Apply();
@@ -31,6 +34,10 @@ namespace PlongeeVR
             Color w = waterColor.linear;
             Shader.SetGlobalVector(WaterId, new Vector4(w.r, w.g, w.b, turbidity));
             if (diver != null && diver.head != null) Shader.SetGlobalFloat(DepthId, Mathf.Max(0f, -diver.head.position.y));
+            // Dans une grotte, l'ombre gagne aussi ce qui entoure le plongeur (transition douce en entrant et en sortant).
+            float target = Application.isPlaying && diver != null && diver.head != null ? 1f - CaveLight.At(diver.head.position) : 0f;
+            eyeShadow = Application.isPlaying ? Mathf.MoveTowards(eyeShadow, target, Time.deltaTime * 1.5f) : 0f;
+            Shader.SetGlobalFloat(EyeShadowId, eyeShadow);
             Shader.SetGlobalVector(SunId, sun != null ? -sun.transform.forward : Vector3.up);
 
             bool lampOn = Application.isPlaying && diver != null && diver.LampOn && diver.lamp != null;

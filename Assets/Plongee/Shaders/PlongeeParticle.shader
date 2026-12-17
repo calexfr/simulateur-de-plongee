@@ -27,7 +27,7 @@ Shader "Plongee/Particule"
                 o.positionCS = TransformWorldToHClip(p);
                 o.uv = i.uv * 2.0 - 1.0;
                 half3 lit = i.color.rgb * (DiveDaylight(-p.y) + DiveLamp(p, half3(0, 1, 0)));
-                o.color = half4(DiveApplyWater(lit, p), i.color.a * exp(-distance(p, _WorldSpaceCameraPos) * 0.08));
+                o.color = half4(DiveApplyWater(lit, p) * (1.0 - _DiveEyeShadow), i.color.a * exp(-distance(p, _WorldSpaceCameraPos) * 0.08));
                 return o;
             }
             half4 frag(Varyings i) : SV_Target

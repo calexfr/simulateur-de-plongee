@@ -20,6 +20,8 @@ const colorFor = (id, fallback) => (/^[0-9A-F]{4}$/i.test(id) ? COLORS[parseInt(
 const X0 = -27, X1 = 45, DMAX = 26;
 const ZONE = { x0: -24, x1: 42, z0: -118, z1: 118 };
 const WRECK = { x: 17, z: 50 };
+const ARCH = { x: -1.6, z0: 17.5, z1: 23 }; // tunnel au pied du tombant (BuildWorld.cs)
+const CHIMNEY = { z: -55, xTop: -19, xExit: -6.5 }; // trou du plateau (5 m) qui ressort sur le tombant (17 m)
 const wallX = (z) => -8 + 3.4 * Math.sin(z * 0.045) + 1.8 * Math.sin(z * 0.11 + 1);
 function defaultFloor(x, z) {
   const w = wallX(z);
@@ -641,10 +643,19 @@ function drawMap() {
   // épave et bateau
   ctx.save(); ctx.translate(mx(WRECK.z), my(WRECK.x)); ctx.rotate(-0.4);
   ctx.fillStyle = "#8a6f55"; rr(ctx, -9, -3, 18, 6, 3); ctx.fill(); ctx.restore();
+  // arche : un petit pont de roche
+  ctx.strokeStyle = "#c9b08f"; ctx.lineWidth = 3; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(mx(ARCH.z0), my(ARCH.x) - 3); ctx.lineTo(mx(ARCH.z1), my(ARCH.x) - 3); ctx.moveTo(mx(ARCH.z0), my(ARCH.x) + 3); ctx.lineTo(mx(ARCH.z1), my(ARCH.x) + 3); ctx.stroke(); ctx.lineCap = "butt";
+  // cheminée : entrée sur le plateau, conduit sous la roche, sortie sur le tombant
+  ctx.strokeStyle = "rgba(201,176,143,.8)"; ctx.setLineDash([2, 3]); ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(mx(CHIMNEY.z), my(CHIMNEY.xTop)); ctx.lineTo(mx(CHIMNEY.z), my(CHIMNEY.xExit)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = "#0a1a26"; ctx.strokeStyle = "#c9b08f"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(mx(CHIMNEY.z), my(CHIMNEY.xTop), 4, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(mx(CHIMNEY.z), my(CHIMNEY.xExit), 3, 0, 7); ctx.fill(); ctx.stroke();
   ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(mx(0) - 5, my(0) - 3); ctx.lineTo(mx(0) + 6, my(0)); ctx.lineTo(mx(0) - 5, my(0) + 3); ctx.fill();
   ctx.font = "600 10px system-ui"; ctx.fillStyle = "rgba(230,245,255,.75)"; ctx.textBaseline = "alphabetic";
   ctx.fillText("plateau 5 m", mx(-110), my(-20)); ctx.fillText("tombant", mx(-60), my(wallX(-60)) + 13); ctx.fillText("large 20 m", mx(-110), my(30));
-  ctx.fillText("épave", mx(WRECK.z) + 11, my(WRECK.x) + 4); ctx.fillText("bateau", mx(0) + 8, my(0) - 5);
+  ctx.fillText("épave", mx(WRECK.z) + 11, my(WRECK.x) + 4); ctx.fillText("arche", mx(ARCH.z1) + 4, my(ARCH.x) + 14); ctx.fillText("cheminée", mx(CHIMNEY.z) + 7, my(CHIMNEY.xTop) + 3); ctx.fillText("bateau", mx(0) + 8, my(0) - 5);
   // plongeurs et distance entre binômes
   const now = performance.now();
   for (const p of buddyPairs(now)) {

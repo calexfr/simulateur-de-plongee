@@ -8,6 +8,7 @@ Shader "Plongee/Lit"
         _DetailStrength ("Force du grain", Range(0,1)) = 0.5
         _Caustics ("Caustiques", Range(0,1)) = 1
         _Sway ("Balancement (alpha des sommets)", Float) = 0
+        _Occlusion ("Ombre portee par l'alpha des sommets (grottes)", Range(0,1)) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Faces cachees", Float) = 2
     }
     SubShader
@@ -24,10 +25,10 @@ Shader "Plongee/Lit"
             #include "DiveWater.hlsl"
             TEXTURE2D(_DetailTex); SAMPLER(sampler_DetailTex);
             CBUFFER_START(UnityPerMaterial)
-                half4 _BaseColor; float4 _DetailTex_ST; float _DetailScale; half _DetailStrength; half _Caustics; float _Sway; float _Cull;
+                half4 _BaseColor; float4 _DetailTex_ST; float _DetailScale; half _DetailStrength; half _Caustics; float _Sway; float _Cull; half _Occlusion;
             CBUFFER_END
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; half4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; half3 color : COLOR; UNITY_VERTEX_OUTPUT_STEREO };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; half4 color : COLOR; UNITY_VERTEX_OUTPUT_STEREO };
             Varyings vert(Attributes i)
             {
                 Varyings o;
@@ -41,7 +42,7 @@ Shader "Plongee/Lit"
                 o.positionWS = p;
                 o.positionCS = TransformWorldToHClip(p);
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
-                o.color = i.color.rgb;
+                o.color = i.color;
                 return o;
             }
             half4 frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
@@ -53,8 +54,10 @@ Shader "Plongee/Lit"
                 half top = SAMPLE_TEXTURE2D(_DetailTex, sampler_DetailTex, p.xz).r;
                 half side = SAMPLE_TEXTURE2D(_DetailTex, sampler_DetailTex, float2(p.x * 0.6 + p.z, p.y)).r;
                 half detail = lerp(side, top, smoothstep(0.45, 0.75, abs(n.y)));
-                half3 albedo = i.color * _BaseColor.rgb * lerp(1.0, detail * 2.0, _DetailStrength);
-                return half4(DiveShade(albedo, i.positionWS, n, _Caustics), 1);
+                half3 albedo = i.color.rgb * _BaseColor.rgb * lerp(1.0, detail * 2.0, _DetailStrength);
+                // Grottes : l'alpha des sommets dit quelle part de la lumière du jour arrive ; la lampe, elle, éclaire tout.
+                half daylight = lerp(1.0, i.color.a, _Occlusion);
+                return half4(DiveShadeLit(albedo, i.positionWS, n, _Caustics, daylight), 1);
             }
             ENDHLSL
         }

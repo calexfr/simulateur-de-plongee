@@ -10,6 +10,8 @@ float4 _DiveLampPos;  // w = allumée
 float4 _DiveLampDir;
 // Profondeur des yeux, envoyée par le script : dans le casque, la passe du ciel ne connaît pas la position de la caméra.
 float _DiveEyeDepth;
+// Ombre autour des yeux (0 = pleine eau, 1 = fond de grotte), envoyée par le script : assombrit l'équipement et les particules proches.
+float _DiveEyeShadow;
 
 // Lumière du jour restante à une profondeur : le rouge disparaît d'abord.
 half3 DiveDaylight(float depth)
@@ -35,7 +37,8 @@ half3 DiveWaterColor(float3 viewDir)
     return c * (1.0 + 0.9 * sun * sun * sun);
 }
 
-half3 DiveApplyWater(half3 color, float3 positionWS)
+// inScatter : la lumière que l'eau renvoie vers l'œil ; dans une grotte, cette eau-là est dans le noir aussi.
+half3 DiveApplyWaterLit(half3 color, float3 positionWS, half inScatter)
 {
     float3 ray = positionWS - _WorldSpaceCameraPos;
     float dist = length(ray);
@@ -45,7 +48,12 @@ half3 DiveApplyWater(half3 color, float3 positionWS)
     dist *= 1.0 + 0.30 * patch;
     // Le terme en distance² laisse voir net de près, puis efface tout avant la limite d'affichage.
     float3 through = exp(-dist * (_DiveWater.w * float3(0.135, 0.070, 0.062) + dist * 0.0042));
-    return color * through + DiveWaterColor(normalize(ray)) * (1.0 - through);
+    return color * through + DiveWaterColor(normalize(ray)) * (1.0 - through) * inScatter;
+}
+
+half3 DiveApplyWater(half3 color, float3 positionWS)
+{
+    return DiveApplyWaterLit(color, positionWS, 1.0);
 }
 
 half DiveCaustics(float3 positionWS)
@@ -68,14 +76,23 @@ half3 DiveLamp(float3 positionWS, half3 normalWS)
     return _DiveLampPos.w * cone * facing * 3.4 / (1.0 + 0.14 * d * d) * half3(1.0, 0.95, 0.86);
 }
 
-half3 DiveShade(half3 albedo, float3 positionWS, half3 normalWS, half causticAmount)
+// daylight : part de la lumière du jour qui atteint la surface (1 en pleine eau, presque 0 au fond d'une grotte).
+half3 DiveShadeLit(half3 albedo, float3 positionWS, half3 normalWS, half causticAmount, half daylight)
 {
     float depth = -positionWS.y;
-    half3 day = DiveDaylight(depth);
+    // Tout ce qui est près des yeux partage l'ombre de la grotte où se trouve le plongeur (ses bras, son matériel).
+    half nearEye = saturate(1.0 - length(positionWS - _WorldSpaceCameraPos) * 0.25);
+    daylight = min(daylight, 1.0 - _DiveEyeShadow * nearEye);
+    half3 day = DiveDaylight(depth) * daylight;
     half sun = saturate(dot(normalWS, _DiveSunDir.xyz) * 0.65 + 0.35);
     half caustic = DiveCaustics(positionWS) * causticAmount * saturate(normalWS.y * 1.2) * exp(-max(depth, 0.0) * 0.045) * 3.2;
     half sky = normalWS.y * 0.12 + 0.2;
     half3 light = day * (sun * (0.85 + caustic) + sky) + DiveLamp(positionWS, normalWS);
-    return DiveApplyWater(albedo * light, positionWS);
+    return DiveApplyWaterLit(albedo * light, positionWS, daylight);
+}
+
+half3 DiveShade(half3 albedo, float3 positionWS, half3 normalWS, half causticAmount)
+{
+    return DiveShadeLit(albedo, positionWS, normalWS, causticAmount, 1.0);
 }
 #endif

@@ -29,7 +29,7 @@ Shader "Plongee/Brume"
                 float3 ray = p - _WorldSpaceCameraPos;
                 float dist = length(ray);
                 // Un voile trop proche s'efface, pour ne jamais passer en travers du visage.
-                o.color = half4(DiveWaterColor(ray / max(dist, 1e-3)) * _Glow, i.color.a * saturate(dist * 0.2 - 0.7));
+                o.color = half4(DiveWaterColor(ray / max(dist, 1e-3)) * _Glow * (1.0 - _DiveEyeShadow), i.color.a * saturate(dist * 0.2 - 0.7));
                 return o;
             }
             half4 frag(Varyings i) : SV_Target

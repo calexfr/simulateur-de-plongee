@@ -54,6 +54,103 @@ public static class BuildWorld {
     float lx=Mathf.Lerp(w+d,w-8f,lip); float top=-5.2f+.35f*Mathf.Sin(lip*Mathf.PI)+(N3(new Vector3(lx*.5f,2,z*.5f))-.5f)*.9f;
     return new Vector3(lx,lip>.99f?-6.4f:Mathf.Lerp(y,top,Mathf.Sqrt(Mathf.Sin(Mathf.Min(lip*2.2f,1)*Mathf.PI/2))),z);
   }
+  // ---------- arche : tunnel de 5,5 m au pied du tombant, parallèle à la paroi, entre le mouillage et l'épave ----------
+  public const float ArchZ0=17.5f, ArchLen=5.5f, ArchInnerW=2.7f, ArchInnerH=3.0f, ArchThick=1.4f;
+  public static float ArchCX, ArchBase;
+  // Le tunnel longe le pied du tombant : on le place juste devant la roche la plus avancée de la paroi.
+  static void PlaceArch(){ float maxX=-99, low=99;
+    for(float z=ArchZ0-1;z<=ArchZ0+ArchLen+1;z+=.35f) for(int r=0;r<=11;r++) maxX=Mathf.Max(maxX,WallPoint(z,r).x);
+    ArchCX=maxX+.35f+(ArchInnerW/2+.15f);
+    for(float z=ArchZ0;z<=ArchZ0+ArchLen;z+=.5f) foreach(float dx in new[]{-ArchInnerW/2-.8f,0f,ArchInnerW/2+.8f}) low=Mathf.Min(low,H(ArchCX+dx,z));
+    ArchBase=low-.45f; }
+  public static bool InArch(float x,float z)=>z>ArchZ0-2.5f&&z<ArchZ0+ArchLen+2.5f&&x>ArchCX-ArchInnerW/2-ArchThick-3f&&x<ArchCX+ArchInnerW/2+ArchThick+2f;
+  static float ArchInnerHalfW(int k)=>ArchInnerW/2+.15f*Mathf.Sin(k*.7f);
+  static float ArchInnerHeight(int k)=>ArchInnerH+.2f*Mathf.Sin(k*.5f+1);
+  const int ArchK=24, ArchJ=20;
+  static MD ArchMesh(){ var m=new MD(); var inr=new Vector3[ArchK+1,ArchJ+1]; var outr=new Vector3[ArchK+1,ArchJ+1];
+    for(int k=0;k<=ArchK;k++){ float z=ArchZ0+ArchLen*k/ArchK, wi=ArchInnerHalfW(k), hi=ArchInnerHeight(k); bool end=k==0||k==ArchK; float side=k==0?-1:1;
+      for(int j=0;j<=ArchJ;j++){ float th=Mathf.PI*j/ArchJ; var dir=new Vector3(Mathf.Cos(th),Mathf.Sin(th),0);
+        // voûte intérieure : la roche ne peut que reculer, le passage garde toujours sa taille
+        var pi=new Vector3(ArchCX+dir.x*wi,ArchBase+dir.y*hi,z); pi+=dir*(N3(pi*1.3f)*.3f);
+        // voûte extérieure : épaisseur et bosses irrégulières ; plus épaisse côté tombant pour s'y fondre,
+        // et amincie aux deux entrées pour former un bord arrondi plutôt qu'une face plate
+        float wallSide=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.9f,2.9f,th));
+        float rim=Mathf.Lerp(.3f,1f,Mathf.SmoothStep(0,1,Mathf.Min(k,ArchK-k)/3.5f));
+        float t=ArchThick*(1+.3f*Mathf.Sin(th*3+k*.4f)+1.1f*wallSide)*rim;
+        var po=new Vector3(ArchCX+dir.x*(wi+t),ArchBase+dir.y*(hi+t*(.85f+.4f*N3(pi*.4f))),z);
+        po+=dir*(((N3(po*.45f)-.5f)*1.7f+(N3(po*1.1f)-.5f)*.7f+(N3(po*2.6f)-.5f)*.3f)*rim);
+        if(end){ po.z+=side*Mathf.Max(0,N3(po*.9f)-.25f)*.9f; pi.z+=side*N3(pi*1.7f)*.15f; }
+        inr[k,j]=pi; outr[k,j]=po; } }
+    Color Rock(Vector3 p,float shade,float light=1f)=>CaveRock(p,shade,light);
+    void Strip(Vector3[,] g,bool inner){ int b0=m.v.Count;
+      for(int k=0;k<=ArchK;k++) for(int j=0;j<=ArchJ;j++){ var p=g[k,j];
+        var dz=g[Mathf.Min(k+1,ArchK),j]-g[Mathf.Max(k-1,0),j]; var dt=g[k,Mathf.Min(j+1,ArchJ)]-g[k,Mathf.Max(j-1,0)];
+        var rad=new Vector3(p.x-ArchCX,p.y-ArchBase,0).normalized; var nn=Vector3.Cross(dz,dt).normalized; if(Vector3.Dot(nn,rad)<0) nn=-nn; if(inner) nn=-nn;
+        // intérieur sombre au milieu du tunnel, plus clair vers les entrées
+        float e=Mathf.Min(k,ArchK-k)/(ArchK*.5f); float sh=inner?.9f:Mathf.Lerp(.7f,1.05f,Mathf.InverseLerp(-.5f,.7f,nn.y));
+        float light=inner?Mathf.Lerp(.75f,.16f,Mathf.Sqrt(e))*Mathf.Lerp(1f,.75f,Mathf.Sin(Mathf.PI*j/ArchJ)):1f;
+        m.Add(p,nn,Rock(p,sh,light)); }
+      for(int k=0;k<ArchK;k++) for(int j=0;j<ArchJ;j++){ int a=b0+k*(ArchJ+1)+j,c=a+ArchJ+1; m.Tri(a,c,a+1); m.Tri(a+1,c,c+1); } }
+    Strip(inr,true); Strip(outr,false);
+    foreach(int k in new[]{0,ArchK}){ int b0=m.v.Count; var nn=new Vector3(0,.25f,k==0?-1:1).normalized;
+      for(int j=0;j<=ArchJ;j++){ m.Add(inr[k,j],nn,Rock(inr[k,j],.85f,.7f)); m.Add(outr[k,j],nn,Rock(outr[k,j],.85f,.9f)); }
+      for(int j=0;j<ArchJ;j++){ int a=b0+j*2; m.Tri(a,a+1,a+2); m.Tri(a+1,a+3,a+2); } }
+    return m; }
+  /// <summary>Roche de grotte : couleur du tombant ; l'alpha dit quelle part de la lumière du jour arrive (matériau avec _Occlusion).</summary>
+  static Color CaveRock(Vector3 p,float shade,float light){ float a=N3(p*.5f),b=N3(p*1.9f+Vector3.one*3); var c=Color.Lerp(new Color(.34f,.30f,.27f),new Color(.54f,.47f,.38f),b); if(a>.55f) c=Color.Lerp(c,new Color(.60f,.26f,.32f),.5f); else if(a<.42f) c=Color.Lerp(c,new Color(.62f,.44f,.18f),.4f); c*=shade; c.a=Mathf.Clamp01(light); return c; }
+
+  // ---------- cheminée : un trou dans le plateau qui descend et ressort sur le tombant ----------
+  // De l'autre côté du mouillage par rapport à l'épave (l'épave est à z = +50).
+  public const float ChimZ=-55f, ChimR=1.8f, ChimExitY=-17.6f;
+  public static Vector3 ChimTop, ChimExit; public static readonly List<Vector3> ChimPath=new();
+  static float RowAt(float y)=>Mathf.Clamp((y+21.8f)/15.7f*WallFace,0,WallFace);
+  /// <summary>Le tombant à cette hauteur et à cet endroit (x de sa surface).</summary>
+  static float WallFaceX(float y,float z)=>WallPoint(z,RowAt(y)).x;
+  static void PlaceChimney(){ float w=WallX(ChimZ); float xe=w-10.5f; float top=H(xe,ChimZ)-.3f;
+    // la sortie doit déboucher devant la roche la plus avancée autour du trou
+    float fmax=-99; for(float dz=-2.4f;dz<=2.4f;dz+=.35f) for(float y=ChimExitY-2.4f;y<=ChimExitY+2.4f;y+=.3f) fmax=Mathf.Max(fmax,WallFaceX(y,ChimZ+dz));
+    var p0=new Vector2(xe,top); var p1=new Vector2(xe,ChimExitY+3.5f); var p2=new Vector2(xe+3.5f,ChimExitY); var p3=new Vector2(fmax+.4f,ChimExitY);
+    ChimPath.Clear(); const int n=48; for(int i=0;i<=n;i++){ float u=i/(float)n, v=1-u; var q=v*v*v*p0+3*v*v*u*p1+3*v*u*u*p2+u*u*u*p3; ChimPath.Add(new Vector3(q.x,q.y,ChimZ)); }
+    ChimTop=ChimPath[0]; ChimExit=ChimPath[n]; }
+  /// <summary>Lumière du jour dans la cheminée : vient du trou du plateau, presque nulle au-delà de 15 m, lueur bleue près de la sortie.</summary>
+  public static float ChimLight(int k){ var c=ChimPath[k]; float fromTop=Mathf.Clamp01(1f-(ChimTop.y-c.y)/7f); float deep=Mathf.InverseLerp(-15f,-9f,c.y); float exit=Mathf.Clamp01(1f-Vector3.Distance(c,ChimExit)/3.5f);
+    return Mathf.Max(.02f,Mathf.Max(fromTop*fromTop*.9f*Mathf.Lerp(.25f,1f,deep),exit*exit*.55f)); }
+  public static float ChimDistance(Vector3 p){ float best=99; for(int i=0;i<ChimPath.Count-1;i++){ var a=ChimPath[i]; var ab=ChimPath[i+1]-a; float t=Mathf.Clamp01(Vector3.Dot(p-a,ab)/ab.sqrMagnitude); best=Mathf.Min(best,Vector3.Distance(p,a+ab*t)); } return best; }
+  public static bool InChimney(float x,float z)=>new Vector2(x-ChimTop.x,z-ChimZ).magnitude<5.5f||(Mathf.Abs(z-ChimZ)<4.5f&&x>ChimExit.x-6f&&x<ChimExit.x+4f);
+  /// <summary>Retire les triangles traversés par la cheminée (sol du plateau, paroi, pente cachée sous la falaise).</summary>
+  static void CutChimney(MD m,float margin,bool plateauHole){ var keep=new List<int>(m.t.Count);
+    for(int i=0;i<m.t.Count;i+=3){ var c=(m.v[m.t[i]]+m.v[m.t[i+1]]+m.v[m.t[i+2]])/3f;
+      bool cut=Mathf.Abs(c.z-ChimZ)<ChimR+margin+1.5f&&ChimDistance(c)<ChimR+margin;
+      if(plateauHole&&new Vector2(c.x-ChimTop.x,c.z-ChimZ).magnitude<3.3f&&c.y>ChimTop.y-2f) cut=true;
+      if(!cut){ keep.Add(m.t[i]); keep.Add(m.t[i+1]); keep.Add(m.t[i+2]); } }
+    m.t.Clear(); m.t.AddRange(keep); }
+  const int ChimJ=26;
+  static MD ChimMesh(){ var m=new MD(); int K=ChimPath.Count-1; var g=new Vector3[K+1,ChimJ+1];
+    for(int k=0;k<=K;k++){ var c=ChimPath[k]; var tan=(ChimPath[Mathf.Min(k+1,K)]-ChimPath[Mathf.Max(k-1,0)]).normalized; var a=Vector3.forward; var b=Vector3.Cross(tan,a).normalized;
+      float r=ChimR+.15f*Mathf.Sin(k*.45f);
+      for(int j=0;j<=ChimJ;j++){ float ph=Mathf.PI*2*j/ChimJ; var dir=a*Mathf.Cos(ph)+b*Mathf.Sin(ph); var p=c+dir*r; p+=dir*(N3(p*1.2f)*.45f+N3(p*3f)*.12f); g[k,j]=p; } }
+    float Light(int k)=>ChimLight(k);
+    int b0=m.v.Count;
+    for(int k=0;k<=K;k++) for(int j=0;j<=ChimJ;j++){ var p=g[k,j]; var dk=g[Mathf.Min(k+1,K),j]-g[Mathf.Max(k-1,0),j]; var dj=g[k,(j+1)%ChimJ]-g[k,(j+ChimJ-1)%ChimJ];
+      var nn=Vector3.Cross(dk,dj).normalized; if(Vector3.Dot(nn,ChimPath[k]-p)<0) nn=-nn; m.Add(p,nn,CaveRock(p,.95f,Light(k))); }
+    for(int k=0;k<K;k++) for(int j=0;j<ChimJ;j++){ int a=b0+k*(ChimJ+1)+j,c=a+ChimJ+1; m.Tri(a,c,a+1); m.Tri(a+1,c,c+1); }
+    // bord du trou sur le plateau : de la roche qui recouvre le sable découpé, et se fond dans le sable
+    { int r0=m.v.Count; for(int j=0;j<=ChimJ;j++){ var top=g[0,j]; var d=new Vector3(top.x-ChimTop.x,0,top.z-ChimZ).normalized; float ph=Mathf.PI*2*j/ChimJ;
+        var mid=ChimTop+d*2.15f; mid.y=H(mid.x,mid.z)+.1f; float ro=3.9f+(N3(new Vector3(ph*2,1,3))-.5f)*1.2f; var outp=ChimTop+d*ro; outp.y=H(outp.x,outp.z)+.06f;
+        m.Add(top,Vector3.up,CaveRock(top,.9f,.95f)); m.Add(mid,Vector3.up,CaveRock(mid,1f,1f)); var sand=Color.Lerp(new Color(.80f,.71f,.53f),new Color(.55f,.48f,.40f),.4f); sand.a=1; m.Add(outp,Vector3.up,sand); }
+      for(int j=0;j<ChimJ;j++){ int a=r0+j*3; for(int q=0;q<2;q++){ m.Tri(a+q,a+3+q,a+q+1); m.Tri(a+q+1,a+3+q,a+4+q); } } }
+    // bord de la sortie sur le tombant : un anneau de roche posé sur la paroi
+    { int r0=m.v.Count; for(int j=0;j<=ChimJ;j++){ var e=g[K,j]; var d=new Vector3(0,e.y-ChimExit.y,e.z-ChimZ).normalized; float ph=Mathf.PI*2*j/ChimJ; float ro=3.3f+(N3(new Vector3(ph*2,5,1))-.5f)*1.1f;
+        float y=ChimExit.y+d.y*ro, z=ChimZ+d.z*ro; var outp=new Vector3(WallFaceX(y,z)+.12f,Mathf.Max(y,H(WallFaceX(y,z)+.5f,z)-.3f),z);
+        m.Add(e,Vector3.right,CaveRock(e,.9f,.6f)); m.Add(outp,Vector3.right,CaveRock(outp,.95f,1f)); }
+      for(int j=0;j<ChimJ;j++){ int a=r0+j*2; m.Tri(a,a+2,a+1); m.Tri(a+1,a+2,a+3); } }
+    return m; }
+
+  /// <summary>Le sable sous la voûte reçoit moins de lumière : plus sombre au milieu du tunnel.</summary>
+  static float ArchShade(float x,float z){ float across=Mathf.InverseLerp(ArchInnerW/2+1.2f,ArchInnerW/2-.3f,Mathf.Abs(x-ArchCX)); float along=Mathf.InverseLerp(0,1.6f,Mathf.Min(z-ArchZ0,ArchZ0+ArchLen-z)); return Mathf.Lerp(1f,.38f,Mathf.Clamp01(across)*Mathf.Clamp01(along)); }
+  /// <summary>Hauteur libre la plus faible au-dessus du sable, dans l'axe du tunnel.</summary>
+  public static float ArchClearance(){ float c=99; for(int k=0;k<=ArchK;k++){ float z=ArchZ0+ArchLen*k/ArchK; c=Mathf.Min(c,ArchBase+ArchInnerHeight(k)-H(ArchCX,z)); } return c; }
+
   static Vector3 NormalAt(float x,float z){ const float e=.6f; return new Vector3(H(x-e,z)-H(x+e,z),2*e,H(x,z-e)-H(x,z+e)).normalized; }
 
   static List<Mesh> meshes=new();
@@ -104,7 +201,7 @@ public static class BuildWorld {
   public static string Run(){
     Directory.CreateDirectory(Gen); Directory.CreateDirectory(Root+"/Scenes"); AssetDatabase.Refresh(); meshes.Clear();
     var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
-    var caustic=Caustic(); var grain=Grain();
+    var caustic=Caustic(); var grain=Grain(); PlaceArch(); PlaceChimney();
     Action<Material> Lit(Color c,float det,float scale,float ca,float sway=0,float cull=2)=>m=>{ m.SetColor("_BaseColor",c); m.SetTexture("_DetailTex",grain); m.SetFloat("_DetailStrength",det); m.SetFloat("_DetailScale",scale); m.SetFloat("_Caustics",ca); m.SetFloat("_Sway",sway); m.SetFloat("_Cull",cull); };
     var mSand=Mat("Sable","Plongee/Lit",Lit(Color.white,.45f,.33f,1)); var mReef=Mat("Recif","Plongee/Lit",Lit(Color.white,.6f,.9f,.8f,1,0)); var mRock=Mat("Roche","Plongee/Lit",Lit(Color.white,.75f,.55f,.8f)); var mWreck=Mat("Epave","Plongee/Lit",Lit(Color.white,.7f,.8f,.5f,0,0)); var mGear=Mat("Equipement","Plongee/Lit",Lit(Color.white,.15f,2f,.25f)); var mGlove=Mat("Gant","Plongee/Lit",Lit(new Color(.045f,.05f,.06f),.5f,9f,.25f));
     var mFish=Mat("Poisson","Plongee/Poisson"); var mSky=Mat("Fond","Plongee/Fond"); var mSurf=Mat("Surface","Plongee/Surface"); var mSnow=Mat("Particules","Plongee/Particule",m=>m.SetFloat("_Ring",0)); var mBub=Mat("Bulles","Plongee/Particule",m=>m.SetFloat("_Ring",1)); var mRay=Mat("Rayons","Plongee/Rayons",m=>m.SetFloat("_Strength",.11f)); var mFade=Mat("Voile","Plongee/Voile",m=>m.SetColor("_Color",new Color(0,.015f,.03f,1))); var mMask=Mat("Masque","Plongee/Voile",m=>m.SetColor("_Color",new Color(.004f,.008f,.01f,1))); var mScreen=Mat("Ecran","Universal Render Pipeline/Unlit",m=>m.SetColor("_BaseColor",new Color(.005f,.02f,.035f)));
@@ -115,14 +212,14 @@ public static class BuildWorld {
     // ---------- terrain ----------
     const float x0=-48,x1=66,z0=-142,z1=142,step=1.4f; const int cells=20; float cs=cells*step; int cxn=Mathf.CeilToInt((x1-x0)/cs), czn=Mathf.CeilToInt((z1-z0)/cs);
     var ground=GO("Fond marin",world).transform;
-    for(int cx=0;cx<cxn;cx++) for(int cz=0;cz<czn;cz++){ var m=new MD(); for(int j=0;j<=cells;j++) for(int i=0;i<=cells;i++){ float x=x0+(cx*cells+i)*step,z=z0+(cz*cells+j)*step; var nn=NormalAt(x,z); float rock=Mathf.InverseLerp(.9f,.72f,nn.y), v=P(x*.2f,z*.2f); float reef=Mathf.Clamp01((P(x*.07f+40,z*.07f)-.5f)*4); var col=Color.Lerp(Color.Lerp(new Color(.80f,.71f,.53f),new Color(.66f,.60f,.47f),v),new Color(.40f,.36f,.31f),Mathf.Max(rock,reef*.55f)); m.Add(new Vector3(x,H(x,z),z),nn,A(col)); }
-      for(int j=0;j<cells;j++) for(int i=0;i<cells;i++){ int a=j*(cells+1)+i; m.Tri(a,a+cells+1,a+1); m.Tri(a+1,a+cells+1,a+cells+2);} var mesh=Save(m,$"Fond_{cx}_{cz}"); var g=GO(mesh.name,ground,mesh,mSand); g.AddComponent<MeshCollider>().sharedMesh=mesh; }
+    for(int cx=0;cx<cxn;cx++) for(int cz=0;cz<czn;cz++){ var m=new MD(); for(int j=0;j<=cells;j++) for(int i=0;i<=cells;i++){ float x=x0+(cx*cells+i)*step,z=z0+(cz*cells+j)*step; var nn=NormalAt(x,z); float rock=Mathf.InverseLerp(.9f,.72f,nn.y), v=P(x*.2f,z*.2f); float reef=Mathf.Clamp01((P(x*.07f+40,z*.07f)-.5f)*4); var col=Color.Lerp(Color.Lerp(new Color(.80f,.71f,.53f),new Color(.66f,.60f,.47f),v),new Color(.40f,.36f,.31f),Mathf.Max(rock,reef*.55f)); col*=ArchShade(x,z); m.Add(new Vector3(x,H(x,z),z),nn,A(col)); }
+      for(int j=0;j<cells;j++) for(int i=0;i<cells;i++){ int a=j*(cells+1)+i; m.Tri(a,a+cells+1,a+1); m.Tri(a+1,a+cells+1,a+cells+2);} CutChimney(m,.8f,true); var mesh=Save(m,$"Fond_{cx}_{cz}"); var g=GO(mesh.name,ground,mesh,mSand); g.AddComponent<MeshCollider>().sharedMesh=mesh; }
 
     // ---------- récif ----------
     var rocks=Enumerable.Range(0,4).Select(i=>Rock(2,i*3.7f+1)).ToArray(); var big=Enumerable.Range(0,4).Select(i=>Rock(3,i*5.1f+2,.8f)).ToArray();
     var branch=new[]{Branching(1),Branching(2),Branching(3)}; var fans=new[]{Fan(4),Fan(5),Fan(6)}; var brain=Brain(); var sponge=new[]{Sponge(7),Sponge(8)}; var table=new[]{Table(9),Table(10)}; var grass=new[]{Grass(11,11,.75f,.016f),Grass(12,11,.95f,.018f)}; var kelp=Grass(13,7,2.2f,.05f);
     rnd=new(21); const float dc0=16f; var reefC=new Dictionary<Vector2Int,MD>(); var rockC=new Dictionary<Vector2Int,MD>(); MD Chunk(Dictionary<Vector2Int,MD> d,Vector3 p){ var k=new Vector2Int(Mathf.FloorToInt(p.x/dc0),Mathf.FloorToInt(p.z/dc0)); if(!d.TryGetValue(k,out var m)) d[k]=m=new MD(); return m; }
-    Quaternion Yaw()=>Quaternion.Euler(0,R(0,360),0); bool Clear(float x,float z)=>Vector2.Distance(new(x,z),WreckXZ)>11&&Vector2.Distance(new(x,z),Vector2.zero)>2.6f;
+    Quaternion Yaw()=>Quaternion.Euler(0,R(0,360),0); bool Clear(float x,float z)=>Vector2.Distance(new(x,z),WreckXZ)>11&&Vector2.Distance(new(x,z),Vector2.zero)>2.6f&&!InArch(x,z)&&!InChimney(x,z);
     Color[] coral={new(.95f,.42f,.30f),new(.93f,.60f,.22f),new(.80f,.35f,.62f),new(.52f,.40f,.82f),new(.90f,.83f,.48f),new(.42f,.70f,.45f)}; Color[] gorg={new(.80f,.10f,.16f),new(.62f,.16f,.50f),new(.97f,.58f,.10f),new(.86f,.22f,.12f)};
     Color Pick(Color[] a)=>a[rnd.Next(a.Length)]*R(.8f,1.1f);
 
@@ -132,7 +229,13 @@ public static class BuildWorld {
         float k=N3(p*.5f), k2=N3(p*1.9f+Vector3.one*3); var col=Color.Lerp(new Color(.34f,.30f,.27f),new Color(.54f,.47f,.38f),k2); if(k>.54f) col=Color.Lerp(col,new Color(.60f,.26f,.32f),.65f); else if(k<.43f) col=Color.Lerp(col,new Color(.62f,.44f,.18f),.5f); col*=Mathf.Lerp(.65f,1.05f,Mathf.InverseLerp(-.5f,.6f,nn.y)); m.Add(p,nn,A(col)); if(r>0&&r<WallRows-3&&j<wcols) wallAnchors.Add((p,nn)); }
       for(int j=0;j<wcols;j++) for(int r=0;r<WallRows;r++){ int a=j*(WallRows+1)+r,b=a+WallRows+1; m.Tri(a,a+1,b); m.Tri(a+1,b+1,b);} 
       if(Vector3.Dot(Vector3.Cross(m.v[1]-m.v[0],m.v[WallRows+1]-m.v[0]),Vector3.right)<0) for(int i=0;i<m.t.Count;i+=3){ int q=m.t[i]; m.t[i]=m.t[i+1]; m.t[i+1]=q; }
+      CutChimney(m,.55f,false);
       var me=Save(m,$"Tombant_{c0}"); var g=GO(me.name,wallT,me,mRock); g.AddComponent<MeshCollider>().sharedMesh=me; }
+
+    var archMesh=Save(ArchMesh(),"Arche"); var mArch=Mat("RocheArche","Plongee/Lit",m=>{ Lit(Color.white,.75f,.55f,.3f)(m); m.SetFloat("_Occlusion",1); }); var archG=GO("Arche",world,archMesh,mArch); archG.AddComponent<MeshCollider>().sharedMesh=archMesh;
+    var chimMesh=Save(ChimMesh(),"Cheminee"); var chimG=GO("Cheminée",world,chimMesh,mArch); chimG.AddComponent<MeshCollider>().sharedMesh=chimMesh;
+    { var cl=chimG.AddComponent<CaveLight>(); cl.axis=ChimPath.ToArray(); cl.light=Enumerable.Range(0,ChimPath.Count).Select(ChimLight).ToArray(); cl.radius=ChimR+.2f;
+      var al=archG.AddComponent<CaveLight>(); al.axis=Enumerable.Range(0,ArchK+1).Select(k=>new Vector3(ArchCX,ArchBase+1.4f,ArchZ0+ArchLen*k/ArchK)).ToArray(); al.light=Enumerable.Range(0,ArchK+1).Select(k=>Mathf.Lerp(.75f,.2f,Mathf.Sqrt(Mathf.Min(k,ArchK-k)/(ArchK*.5f)))).ToArray(); al.radius=ArchInnerW/2+.2f; }
 
     var colliders=GO("Gros rochers",world).transform; var bigM=big.Select((b,i)=>Save(b,"Rocher_"+i)).ToArray(); var spots=new List<Vector4>();
     for(int i=0;i<70;i++){ float x,z; int guard=0; do{ z=R(-125,125); x=i<42?WallX(z)+R(1.5f,7f):R(0,48);} while(!Clear(x,z)&&guard++<50); float s=i<42?R(.7f,2.0f):R(.7f,2.3f); if(new Vector2(x,z).magnitude<s*1.6f+2.5f) continue; var p=new Vector3(x,H(x,z)-s*.12f,z); int k=rnd.Next(4); var g=GO("Rocher",colliders,bigM[k],mRock); g.transform.SetPositionAndRotation(p,Yaw()); g.transform.localScale=new Vector3(s,s*R(.8f,1.3f),s); g.AddComponent<MeshCollider>().sharedMesh=bigM[k]; spots.Add(new Vector4(x,p.y,z,s)); }
@@ -141,7 +244,10 @@ public static class BuildWorld {
     int corals=0; void Coral(Vector3 p,Vector3 nn,float fanBias){ corals++; var c=Chunk(reefC,p); float q=R(); var up=Vector3.Slerp(Vector3.up,nn,nn.y<.5f?.72f:.5f).normalized; var rot=Quaternion.FromToRotation(Vector3.up,up)*Yaw();
       if(R()<fanBias){ var flow=Quaternion.LookRotation(Vector3.ProjectOnPlane(new Vector3(R(-.35f,.35f),R(-.2f,.2f),1),up).normalized,up); c.Append(fans[rnd.Next(3)],Matrix4x4.TRS(p-up*.03f,flow,Vector3.one*R(.6f,1.75f)),Pick(gorg)); return; }
       if(q<.38f) c.Append(branch[rnd.Next(3)],Matrix4x4.TRS(p,rot,Vector3.one*R(.45f,1.05f)),Pick(coral)); else if(q<.60f) c.Append(brain,Matrix4x4.TRS(p,rot,Vector3.one*R(.12f,.42f)),Color.Lerp(Pick(coral),new Color(.7f,.7f,.4f),.4f)); else if(q<.84f) c.Append(sponge[rnd.Next(2)],Matrix4x4.TRS(p,rot,Vector3.one*R(.4f,.95f)),Pick(coral)); else c.Append(table[rnd.Next(2)],Matrix4x4.TRS(p,Quaternion.Slerp(rot,Yaw(),.7f),Vector3.one*R(.4f,1.0f)),Pick(coral)); }
-    for(int i=0;i<2500;i++){ var a=wallAnchors[rnd.Next(wallAnchors.Count)]; if(P(a.p.z*.09f+7,a.p.y*.16f)<.36f) continue; Coral(a.p,a.n,a.n.y>.75f?.12f:.55f); }
+    for(int i=0;i<2500;i++){ var a=wallAnchors[rnd.Next(wallAnchors.Count)]; if(P(a.p.z*.09f+7,a.p.y*.16f)<.36f) continue; if(InArch(a.p.x,a.p.z)&&a.p.y<ArchBase+ArchInnerH+ArchThick+1.5f) continue; if(Mathf.Abs(a.p.z-ChimZ)<3.6f&&Mathf.Abs(a.p.y-ChimExit.y)<3.6f) continue; Coral(a.p,a.n,a.n.y>.75f?.12f:.55f); }
+    { var av=archMesh.vertices; var an=archMesh.normals; int placed=0; for(int i=0;i<4000&&placed<110;i++){ int k=rnd.Next(av.Length); var p=av[k]; var nn=an[k]; if(nn.y<-.15f||p.y<H(p.x,p.z)+.15f) continue; if(new Vector2(p.x-ArchCX,p.y-ArchBase).magnitude<ArchInnerW/2+.9f) continue; Coral(p,nn,.45f); placed++; } }
+    for(int i=0;i<34;i++){ float a=R(0,6.28f), r=R(3.4f,5.2f); float x=ChimTop.x+Mathf.Cos(a)*r, z=ChimZ+Mathf.Sin(a)*r; Coral(new Vector3(x,H(x,z),z),NormalAt(x,z),.35f); }
+    for(int i=0;i<26;i++){ float a=R(0,6.28f), r=R(3.4f,4.6f); float y=ChimExit.y+Mathf.Sin(a)*r, z=ChimZ+Mathf.Cos(a)*r; if(y<H(ChimExit.x+1,z)+.3f) continue; var p=new Vector3(WallFaceX(y,z)+.05f,y,z); Coral(p,new Vector3(1,.2f,0).normalized,.6f); }
     foreach(var s in spots){ int k=Mathf.RoundToInt(s.w*4); for(int i=0;i<k;i++){ float a=R(0,6.28f),r=R(.1f,1.0f)*s.w; if(Physics.Raycast(new Vector3(s.x+Mathf.Cos(a)*r,s.y+s.w*2.5f+1,s.z+Mathf.Sin(a)*r),Vector3.down,out var hit,12)&&Clear(hit.point.x,hit.point.z)) Coral(hit.point,hit.normal,.3f); } }
     for(int i=0;i<260;i++){ float z=R(-125,125),x=R(-2,46); if(!Clear(x,z)||P(x*.07f+40,z*.07f)<.5f) continue; Coral(new Vector3(x,H(x,z)-.03f,z),NormalAt(x,z),.2f); }
     int tufts=0; for(int i=0;i<9000&&tufts<1300;i++){ float z=R(-130,130); bool top=R()<.45f; float x=top?R(-34,WallX(z)-7f):R(2,48); if(!Clear(x,z)||P(x*.06f+90,z*.06f+11)<.55f) continue; var p=new Vector3(x,H(x,z),z); Chunk(reefC,p).Append(grass[rnd.Next(2)],Matrix4x4.TRS(p,Yaw(),Vector3.one*R(.8f,1.3f)),Color.Lerp(new Color(.25f,.42f,.14f),new Color(.38f,.50f,.17f),R())); tufts++; }
@@ -258,7 +364,7 @@ public static class BuildWorld {
 
     // ardoise d'instructions
     var slate=new MD(); slate.Box(Vector3.zero,new(.47f,.36f,.012f),A(new Color(.80f,.84f,.84f))); slate.Box(new(0,.375f,0),new(.1f,.03f,.02f),A(new Color(.95f,.45f,.05f))); var sl=GO("Ardoise",world,Save(slate,"Ardoise"),mGear,false); sl.transform.position=new Vector3(.95f,-2.35f,-.75f); sl.transform.rotation=Quaternion.LookRotation(new Vector3(.95f,0,1.85f));
-    Text("Consignes",sl.transform,new(0,0,-.016f),new(.86f,.66f),.36f,"<size=135%><b>Ta plongée</b></size>\n<b>Stick droit</b> : palmer vers où tu regardes\n<b>Pour tourner</b> : tourne la tête ou le corps\n<b>Poignées</b> : serrer et tirer l'eau pour nager\n\n<b>Inflateur (main gauche)</b>\n<color=#0A7A30><b>Y</b> : gonfler, pour monter</color>\n<color=#B01510><b>X</b> : purger, pour descendre</color>\n<size=88%>(lève l'inflateur à l'épaule pour purger)</size>\n\n<b>Ordinateur</b> : poignet droit    <b>A</b> : lampe\nDescends à 20 m et longe le tombant à gauche.\nLe fil jaune mène à l'épave. Remonte à 50 bar.",TextAlignmentOptions.TopLeft,new Color(.03f,.08f,.12f));
+    Text("Consignes",sl.transform,new(0,0,-.016f),new(.86f,.66f),.36f,"<size=135%><b>Ta plongée</b></size>\n<b>Stick droit</b> : palmer vers où tu regardes\n<b>Pour tourner</b> : tourne la tête ou le corps\n<b>Poignées</b> : serrer et tirer l'eau pour nager\n\n<b>Inflateur (main gauche)</b>\n<color=#0A7A30><b>Y</b> : gonfler, pour monter</color>\n<color=#B01510><b>X</b> : purger, pour descendre</color>\n<size=88%>(lève l'inflateur à l'épaule pour purger)</size>\n\n<b>Ordinateur</b> : poignet droit    <b>A</b> : lampe\nDescends à 20 m et longe le tombant à gauche.\nLe fil jaune mène à l'épave. À voir : l'arche au pied du tombant, la cheminée du plateau (lampe !). Remonte à 50 bar.",TextAlignmentOptions.TopLeft,new Color(.03f,.08f,.12f));
 
     // limite de la zone
     var nq=new MD(); nq.Add(new(-7,-7,0),Vector3.back,Color.white); nq.Add(new(7,-7,0),Vector3.back,Color.white); nq.Add(new(7,7,0),Vector3.back,Color.white); nq.Add(new(-7,7,0),Vector3.back,Color.white); nq.Tri(0,2,1); nq.Tri(0,3,2); var nm=Save(nq,"Filet"); var mNet=Mat("FiletLimite","Plongee/Filet");
@@ -267,13 +373,13 @@ public static class BuildWorld {
     // ---------- poissons ----------
     var fishT=GO("Poissons",world,null,null,false).transform; void School(string n,Mesh me,Vector3 c,int cnt,float size,Vector3 spread,float rad,float sp,int seed){ var f=GO(n,fishT,null,null,false); f.transform.position=c; var s=f.AddComponent<FishSchool>(); s.mesh=me; s.material=mFish; s.diver=camGo.transform; s.count=cnt; s.size=size; s.spread=spread; s.patrolRadius=rad; s.speed=sp; s.seed=seed; }
     var f1=Save(Fish(new(.95f,.45f,.10f),new(1,.72f,.35f),new(.95f,.95f,.95f),.42f,0),"Poisson_Anthias"); var f2=Save(Fish(new(.95f,.85f,.15f),new(1,1,.8f),new(.10f,.12f,.2f),.62f,2),"Poisson_Papillon"); var f3=Save(Fish(new(.25f,.38f,.5f),new(.85f,.9f,.92f),new(.6f,.7f,.75f),.30f,0),"Poisson_Argent"); var f4=Save(Fish(new(.32f,.24f,.18f),new(.62f,.5f,.36f),new(.2f,.15f,.12f),.45f,4),"Poisson_Merou");
-    float Wx(float z)=>WallX(z); School("Anthias du tombant",f1,new(Wx(6)+3.2f,-12,6),90,.13f,new(1.8f,2.6f,4),2.2f,.4f,1); School("Anthias profonds",f1,new(Wx(-26)+3.2f,-16,-26),90,.13f,new(1.8f,2.2f,4),2.2f,.4f,2); School("Anthias du nord",f1,new(Wx(52)+3.2f,-13,52),80,.13f,new(1.8f,2.4f,4),2.2f,.4f,7); School("Papillons",f2,new(Wx(14)+3f,-17.2f,14),14,.2f,new(1.6f,.8f,3),2.5f,.35f,3); School("Banc argenté",f3,new(9,-11,14),170,.3f,new(4,1.8f,4),11,1.1f,4); School("Sars de l'épave",f3,new(17,-16.5f,50),60,.26f,new(3,1.2f,3),8,.6f,5); School("Mérous",f4,new(14,-18.4f,40),4,.95f,new(4,.6f,4),5,.3f,6);
+    float Wx(float z)=>WallX(z); School("Anthias du tombant",f1,new(Wx(6)+3.2f,-12,6),90,.13f,new(1.8f,2.6f,4),2.2f,.4f,1); School("Poissons de l'arche",f3,new(ArchCX,ArchBase+1.5f,ArchZ0+ArchLen/2),40,.08f,new(.45f,.35f,1.7f),.8f,.25f,9); School("Anthias profonds",f1,new(Wx(-26)+3.2f,-16,-26),90,.13f,new(1.8f,2.2f,4),2.2f,.4f,2); School("Anthias du nord",f1,new(Wx(52)+3.2f,-13,52),80,.13f,new(1.8f,2.4f,4),2.2f,.4f,7); School("Papillons",f2,new(Wx(14)+3f,-17.2f,14),14,.2f,new(1.6f,.8f,3),2.5f,.35f,3); School("Banc argenté",f3,new(9,-11,14),170,.3f,new(4,1.8f,4),11,1.1f,4); School("Sars de l'épave",f3,new(17,-16.5f,50),60,.26f,new(3,1.2f,3),8,.6f,5); School("Mérous",f4,new(14,-18.4f,40),4,.95f,new(4,.6f,4),5,.3f,6);
 
     string mp=Gen+"/Maillages.asset"; AssetDatabase.DeleteAsset(mp); var holder=new Mesh{name="Maillages"}; AssetDatabase.CreateAsset(holder,mp); foreach(var m in meshes) AssetDatabase.AddObjectToAsset(m,mp); AssetDatabase.SaveAssets();
     string sp2=Root+"/Scenes/Plongee.unity"; EditorSceneManager.SaveScene(scene,sp2); EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(sp2,true)};
     string per=$"corail {branch[0].t.Count/3} gorgone {fans[0].t.Count/3} eponge {sponge[0].t.Count/3} cerveau {brain.t.Count/3} table {table[0].t.Count/3} herbe {grass[0].t.Count/3}";
     long tris=UnityEngine.Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None).Where(f=>f.sharedMesh!=null).Sum(f=>(long)f.sharedMesh.triangles.Length/3); int rend=UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Length;
-    return $"ok : {tris} triangles au total, {rend} renderers, {corals} coraux, {tufts} touffes, [{per}], fond a l'origine {H(0,0):0.0} m, epave {H(WreckXZ.x,WreckXZ.y):0.0} m";
+    return $"ok : {tris} triangles au total, {rend} renderers, {corals} coraux, {tufts} touffes, [{per}], fond a l'origine {H(0,0):0.0} m, epave {H(WreckXZ.x,WreckXZ.y):0.0} m, arche x={ArchCX:0.0} base={ArchBase:0.0} passage libre={ArchClearance():0.00} m, cheminee entree=({ChimTop.x:0.0},{ChimTop.y:0.0},{ChimZ:0}) sortie=({ChimExit.x:0.0},{ChimExit.y:0.0})";
   }
 
   static void Driver(GameObject g,string p,string r,string t){ var d=g.AddComponent<TrackedPoseDriver>(); d.positionInput=new InputActionProperty(new InputAction("Position",InputActionType.Value,p,expectedControlType:"Vector3")); d.rotationInput=new InputActionProperty(new InputAction("Rotation",InputActionType.Value,r,expectedControlType:"Quaternion")); d.trackingStateInput=new InputActionProperty(new InputAction("Suivi",InputActionType.Value,t,expectedControlType:"Integer")); }

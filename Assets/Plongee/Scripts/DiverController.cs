@@ -45,6 +45,8 @@ namespace PlongeeVR
         public bool LampOn { get; private set; }
         /// <summary>Vrai pendant que le gilet évacue de l'air.</summary>
         public bool Venting { get; private set; }
+        /// <summary>Vrai pendant que l'inflateur gonfle le gilet.</summary>
+        public bool Inflating { get; private set; }
         /// <summary>Débit de purge, de 0 à 1, selon la hauteur de l'inflateur (réglé par Inflator).</summary>
         public float PurgeEfficiency { get; set; } = 1f;
         public Vector3 Velocity { get; private set; }
@@ -68,6 +70,14 @@ namespace PlongeeVR
         }
 
         void OnDestroy() => Controls?.Dispose();
+
+        /// <summary>Déplace le plongeur sans passer par la physique (pour s'écarter d'un binôme au départ).</summary>
+        public void Nudge(Vector3 offset)
+        {
+            body.enabled = false;
+            transform.position += offset;
+            body.enabled = true;
+        }
 
         public void ResetDive()
         {
@@ -96,7 +106,7 @@ namespace PlongeeVR
             if (!Active)
             {
                 SetInflateSound(false);
-                Venting = false;
+                Venting = Inflating = false;
                 return;
             }
 
@@ -193,6 +203,7 @@ namespace PlongeeVR
             bool inflating = Controls.Inflate.IsPressed() && State.Inflate(Depth, dt);
             bool deflating = !inflating && Controls.Deflate.IsPressed() && State.Deflate(Depth, dt * PurgeEfficiency);
             Venting = deflating;
+            Inflating = inflating;
             SetInflateSound(inflating || deflating);
             if (inflateAudio != null)
             {

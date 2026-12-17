@@ -18,6 +18,9 @@ namespace PlongeeVR
         float phase;
         int stage = -1;
 
+        /// <summary>Nombre d'expirations depuis le lancement : la page web fait partir des bulles à chaque changement.</summary>
+        public int Exhales { get; private set; }
+
         void Update()
         {
             if (!diver.Active || diver.State.TankBar <= 0f)
@@ -46,6 +49,7 @@ namespace PlongeeVR
             else if (stage == 2)
             {
                 Play(exhale, 0.5f);
+                Exhales++;
                 bubbles.Emit(Random.Range(16, 24));
             }
         }

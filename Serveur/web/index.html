@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plongée VR · suivi en direct</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤿</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">🤿</span>
+    <div>
+      <h1>Plongée VR</h1>
+      <p class="sub">Suivi des plongeurs en direct</p>
+    </div>
+  </div>
+  <nav id="chips" class="chips" aria-label="Plongeurs"></nav>
+  <div id="link" class="link off"><span class="dot"></span><span id="linkText">Connexion au serveur…</span></div>
+</header>
+
+<main class="layout">
+  <aside id="slotA" class="slot" aria-label="Premier plongeur"></aside>
+
+  <section class="scene-card">
+    <canvas id="scene" aria-label="Vue en coupe : les plongeurs dans l'eau"></canvas>
+    <div id="empty" class="empty">
+      <h2>En attente d'un casque…</h2>
+      <p>Lance <b>Plongee VR</b> sur un casque connecté au même Wi-Fi que ce Mac.<br>
+      Il apparaîtra ici tout seul, en quelques secondes.</p>
+    </div>
+  </section>
+
+  <aside id="slotB" class="slot" aria-label="Deuxième plongeur"></aside>
+
+  <section id="buddy" class="buddy">
+    <div class="cardhead"><span>Binôme</span><small>distance entre plongeurs</small></div>
+    <div id="pairs"></div>
+  </section>
+
+  <section class="chart-card">
+    <div class="cardhead"><span>Profil des plongées</span><small><i class="lg depth"></i>profondeur <i class="lg tank"></i>pression bouteille</small></div>
+    <canvas id="chart" aria-label="Profils de plongée : profondeur et pression au fil du temps"></canvas>
+  </section>
+
+  <section class="mapcard">
+    <div class="cardhead"><span>Position dans la zone</span><small>vue de dessus</small></div>
+    <canvas id="map" aria-label="Carte de la zone vue de dessus"></canvas>
+  </section>
+</main>
+
+<template id="panelTemplate">
+  <div class="who">
+    <span class="sw"></span>
+    <div class="nmbox"><b class="nm">–</b><small class="st">&nbsp;</small></div>
+    <button class="ren" type="button" title="Renommer ce plongeur">✎</button>
+  </div>
+  <div class="computer" aria-label="Ordinateur de plongée">
+    <div class="strap"></div>
+    <div class="case">
+      <span class="knob k1"></span><span class="knob k2"></span><span class="knob k3"></span><span class="knob k4"></span>
+      <div class="screen">
+        <div class="row">
+          <div class="cell main"><span class="lab">PROF.</span><span class="big c-depth">--.-</span><span class="unit">m</span></div>
+          <div class="cell right"><span class="lab">MAX</span><span class="mid c-max">--.-</span><span class="unit">m</span></div>
+        </div>
+        <div class="bar"><i class="b-ascent"></i></div>
+        <div class="row">
+          <div class="cell main"><span class="lab">DURÉE</span><span class="big c-time">--:</span><span class="secs c-sec">--</span></div>
+          <div class="cell right"><span class="lab c-ndlab">NO<br>DECO</span><span class="mid c-nd">--</span></div>
+        </div>
+        <div class="bar"><i class="b-n2"></i></div>
+        <div class="row">
+          <div class="cell main"><span class="lab">BAR</span><span class="big c-tank">---</span></div>
+          <div class="cell right"><span class="lab">AVANT<br>RÉSERVE</span><span class="mid c-ttr">--:</span></div>
+        </div>
+        <div class="bar"><i class="b-tank"></i></div>
+        <div class="status c-status">AIR 21%</div>
+      </div>
+    </div>
+  </div>
+  <div class="endbox" hidden><b class="e-title"></b><span class="e-advice"></span><small class="e-stats"></small></div>
+  <div class="tiles">
+    <div class="tile"><span class="t">Gilet</span><b class="t-bcd">–</b><div class="meter"><i class="m-bcd"></i></div><small class="t-bcdstate">&nbsp;</small></div>
+    <div class="tile"><span class="t">Flottabilité</span><b class="t-buoy">–</b><small class="t-buoystate">&nbsp;</small></div>
+    <div class="tile"><span class="t">Respiration</span><b class="t-lpm">–</b><div class="meter"><i class="m-effort"></i></div><small class="t-effort">&nbsp;</small></div>
+    <div class="tile"><span class="t">Remontée</span><b class="t-ascent">–</b><div class="meter"><i class="m-ascent"></i></div><small>max 12 m/min</small></div>
+    <div class="tile"><span class="t">Consommation</span><b class="t-cons">–</b><small class="t-floor">&nbsp;</small></div>
+    <div class="tile"><span class="t">Casque</span><b class="t-batt">–</b><small class="t-lamp">&nbsp;</small></div>
+  </div>
+  <small class="info">&nbsp;</small>
+  <div class="waiting"><span class="wicon">🤿</span><b>En attente d'un plongeur</b><small>Lance Plongee VR sur un autre casque connecté au même Wi-Fi.</small></div>
+</template>
+
+<script src="app.js"></script>
+</body>
+</html>

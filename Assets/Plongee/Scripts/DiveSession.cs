@@ -19,6 +19,11 @@ namespace PlongeeVR
         float fade = 1f, fadeTarget, noAirTimer, surfaceTimer;
         bool ended;
 
+        public bool Ended => ended;
+        /// <summary>Titre et conseil de l'écran de fin, vides pendant la plongée.</summary>
+        public string EndTitle { get; private set; } = "";
+        public string EndAdvice { get; private set; } = "";
+
         void Awake()
         {
             block = new MaterialPropertyBlock();
@@ -49,6 +54,8 @@ namespace PlongeeVR
         void End(string title, string advice)
         {
             ended = true;
+            EndTitle = title;
+            EndAdvice = advice;
             diver.Active = false;
             fadeTarget = 0.85f;
             int minutes = Mathf.FloorToInt(diver.DiveSeconds / 60f), seconds = Mathf.FloorToInt(diver.DiveSeconds % 60f);
@@ -60,6 +67,7 @@ namespace PlongeeVR
         void Restart()
         {
             ended = false;
+            EndTitle = EndAdvice = "";
             noAirTimer = surfaceTimer = 0f;
             message.text = "";
             fade = 1f;

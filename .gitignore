@@ -28,3 +28,7 @@
 
 # Système
 .DS_Store
+
+# Serveur de suivi
+__pycache__/
+Serveur/noms.json

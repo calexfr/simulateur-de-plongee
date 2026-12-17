@@ -224,6 +224,36 @@ public static class BuildWorld {
     var reg=new GameObject("Détendeur").transform; reg.SetParent(camGo.transform,false); reg.localPosition=new(0,-.11f,.07f); var br=reg.gameObject.AddComponent<Breathing>(); br.diver=dc; br.source=Src(reg,null,.8f,false,false); br.inhale=AssetDatabase.LoadAssetAtPath<AudioClip>(Root+"/Audio/Inspiration.wav"); br.exhale=AssetDatabase.LoadAssetAtPath<AudioClip>(Root+"/Audio/Expiration.wav");
     br.bubbles=Bubbles(reg,mBub); Snow(camGo.transform,mSnow); Mist(camGo.transform,Mat("Brume","Plongee/Brume",m=>m.SetFloat("_Glow",1.5f)));
     var ds=rig.AddComponent<DiveSession>(); ds.diver=dc; ds.computer=ui; ds.fader=fader.GetComponent<Renderer>(); ds.message=msg;
+    var tel=rig.AddComponent<DiveTelemetry>(); tel.diver=dc; tel.computer=ui; tel.session=ds; tel.breathing=br;
+
+    // ---------- binômes : les autres casques, vus comme un plongeur simple ----------
+    var buddiesG=new GameObject("Binômes"); var bm=buddiesG.AddComponent<BuddyManager>(); bm.viewer=camGo.transform; bm.self=dc; tel.buddies=bm;
+    { Color suitC=A(new Color(.05f,.055f,.065f)), tankC=A(new Color(.86f,.64f,.10f)), grey=A(new Color(.55f,.57f,.6f)), glass=A(new Color(.10f,.22f,.32f)), finC=A(new Color(.06f,.06f,.07f)), finTip=A(new Color(.95f,.78f,.12f)), skin=A(new Color(.80f,.62f,.50f));
+      // ellipsoïde le long d'un axe
+      void Ell(MD m,Vector3 c,Vector3 axis,float len,float r,Color col){ axis=axis.normalized; var path=Enumerable.Range(0,11).Select(i=>c+axis*len*(i/10f-.5f)).ToList(); m.Tube(path,u=>Mathf.Max(.004f,r*Mathf.Sqrt(Mathf.Max(0,1-(2*u-1)*(2*u-1)))),14,u=>col,false); }
+      var root=new GameObject("Binôme (modèle)"); root.transform.SetParent(buddiesG.transform,false); root.SetActive(false);
+      var rd=root.AddComponent<RemoteDiver>(); bm.template=rd;
+      // tête : cagoule, masque, détendeur
+      var hd=new MD(); Ell(hd,Vector3.zero,Vector3.forward,.25f,.115f,suitC); hd.Box(new(0,.012f,.105f),new(.078f,.047f,.022f),finC); hd.Box(new(0,.014f,.126f),new(.062f,.036f,.006f),glass);
+      hd.Tube(new[]{new Vector3(0,-.062f,.10f),new Vector3(0,-.07f,.165f)},u=>.026f,12,u=>finC); hd.Box(new(0,-.02f,.09f),new(.05f,.03f,.02f),skin);
+      var headG=GO("Tête",root.transform,Save(hd,"Binome_Tete"),mGear,false); rd.head=headG.transform;
+      // corps : cou, buste, bouteille, bras
+      var bdm=new MD(); bdm.Tube(new[]{new Vector3(0,-.07f,-.03f),new Vector3(0,-.12f,-.16f)},u=>.06f,12,u=>suitC);
+      Ell(bdm,new(0,-.17f,-.47f),new(0,-.06f,-1),.80f,.185f,suitC);
+      bdm.Tube(new[]{new Vector3(0,.035f,-.20f),new Vector3(0,.035f,-.24f),new Vector3(0,-.01f,-.86f),new Vector3(0,-.01f,-.88f)},u=>u<.02f||u>.98f?.06f:.088f,16,u=>tankC);
+      bdm.Tube(new[]{new Vector3(0,.04f,-.20f),new Vector3(0,.05f,-.13f)},u=>.024f,10,u=>grey);
+      foreach(var sd in new[]{-1f,1f}){ bdm.Tube(new[]{new Vector3(sd*.19f,-.13f,-.22f),new Vector3(sd*.27f,-.30f,-.04f),new Vector3(sd*.16f,-.33f,.17f)},u=>Mathf.Lerp(.062f,.045f,u),10,u=>suitC); Ell(bdm,new(sd*.15f,-.335f,.21f),Vector3.forward,.12f,.05f,finC); }
+      GO("Corps",root.transform,Save(bdm,"Binome_Corps"),mGear,false);
+      // gilet : maillage blanc, teinté par plongeur (couleur de la page de suivi)
+      var vm=new MD(); Ell(vm,new(0,-.155f,-.40f),new(0,-.06f,-1),.52f,.20f,A(Color.white));
+      rd.vest=GO("Gilet",root.transform,Save(vm,"Binome_Gilet"),mGear,false).GetComponent<Renderer>();
+      // jambes et palmes, pivot à la hanche pour le battement
+      foreach(var sd in new[]{-1f,1f}){ var hip=new GameObject(sd<0?"Jambe gauche":"Jambe droite").transform; hip.SetParent(root.transform,false); hip.localPosition=new(sd*.085f,-.22f,-.84f);
+        var lm=new MD(); lm.Tube(new[]{Vector3.zero,new Vector3(0,-.02f,-.42f),new Vector3(0,-.01f,-.82f)},u=>Mathf.Lerp(.078f,.048f,u),12,u=>suitC);
+        lm.Box(new(0,-.01f,-1.05f),new(.10f,.012f,.22f),finC); lm.Box(new(0,-.01f,-1.30f),new(.10f,.010f,.05f),finTip);
+        GO("Palme",hip,Save(lm,sd<0?"Binome_JambeG":"Binome_JambeD"),mGear,false); if(sd<0) rd.legLeft=hip; else rd.legRight=hip; }
+      rd.bubbles=Bubbles(headG.transform,mBub); rd.bubbles.transform.localPosition=new(0,-.05f,.17f);
+      rd.label=Text("Étiquette",root.transform,new(0,.45f,0),new(2.2f,.6f),1.0f,"Binôme",TextAlignmentOptions.Center,Color.white); }
     var env=new GameObject("Environnement sous-marin").AddComponent<UnderwaterEnvironment>(); env.causticTexture=caustic; env.sun=sun; env.diver=dc; env.waterSurface=surface.transform;
 
     // ardoise d'instructions

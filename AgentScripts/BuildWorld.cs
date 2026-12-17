@@ -35,6 +35,11 @@ public static class BuildWorld {
   static float P(float x,float y)=>Mathf.PerlinNoise(x+531.7f,y+217.3f);
   static float N3(Vector3 p)=>(P(p.x,p.y)+P(p.y+31,p.z+7)+P(p.z+83,p.x+19))/3f;
   public static readonly Vector2 WreckXZ=new(17,50);
+  // Départ sur le plateau, au bord du tombant, face à la bouée du mouillage (en x = 0, z = 0) :
+  // en avançant vers la ligne, le plongeur passe le bord et découvre le tombant.
+  // 2,5 m en retrait du bord : un plongeur qui ne fait rien se pose à plat sur le plateau, sans glisser dans le vide.
+  public static readonly Vector2 StartXZ=new(-8.97f,5.72f);
+  const float StartDepth=3f; // en pleine eau ; le gilet est réglé en équilibre à cette profondeur (DiverController.ResetDive)
   // Tombant : longue falaise le long de z, a gauche du mouillage. Plateau a ~5 m, fond a ~20 m.
   public static float WallX(float z)=>-8f+3.4f*Mathf.Sin(z*.045f)+1.8f*Mathf.Sin(z*.11f+1f)+(P(z*.07f,5)-.5f)*3f;
   public static float H(float x,float z){
@@ -128,25 +133,31 @@ public static class BuildWorld {
   /// <summary>
   /// Retire les triangles qui entrent dans la cheminée : on teste les sommets, le centre et le milieu des côtés,
   /// pour qu'aucun bout de paroi ou de sable ne dépasse dans le conduit.
-  /// Le sable n'est percé que sous la falaise (pente cachée) et pour le trou du plateau, jamais devant la sortie.
+  /// Le sable n'est percé que derrière la paroi (pente cachée sous la falaise) et pour le trou du plateau, jamais devant la sortie.
   /// </summary>
   static void CutChimney(MD m,bool terrain){ var keep=new List<int>(m.t.Count); var pts=new Vector3[7];
     for(int i=0;i<m.t.Count;i+=3){ Vector3 a=m.v[m.t[i]],b=m.v[m.t[i+1]],d=m.v[m.t[i+2]]; var c=(a+b+d)/3f; bool cut=false;
-      if(Mathf.Abs(c.z-ChimZ)<ChimCut+2.5f&&(!terrain||c.x<WallX(c.z)-3.5f)){
+      if(Mathf.Abs(c.z-ChimZ)<ChimCut+2.5f&&(!terrain||c.x<WallFaceX(c.y,c.z)-.4f)){
         pts[0]=a; pts[1]=b; pts[2]=d; pts[3]=c; pts[4]=(a+b)/2; pts[5]=(b+d)/2; pts[6]=(d+a)/2;
         foreach(var p in pts) if(ChimDistance(p)<ChimCut){ cut=true; break; } }
       if(terrain&&new Vector2(c.x-ChimTop.x,c.z-ChimZ).magnitude<3.3f&&c.y>ChimTop.y-2f) cut=true;
       if(!cut){ keep.Add(m.t[i]); keep.Add(m.t[i+1]); keep.Add(m.t[i+2]); } }
     m.t.Clear(); m.t.AddRange(keep); }
   const int ChimJ=26;
-  static MD ChimMesh(){ var m=new MD(); int K=ChimPath.Count-1; var g=new Vector3[K+1,ChimJ+1];
+  static MD ChimMesh(){ var m=new MD(); int K=ChimPath.Count-1; var g=new Vector3[K+1,ChimJ+1]; var sandy=new float[K+1,ChimJ+1];
+    // Près de la sortie, le plancher du conduit remonte au niveau du sable du pied du tombant : pas de marche au seuil.
+    // Calé sur le sable le plus haut de l'embouchure (il remonte contre le pied du tombant) : le plancher le recouvre entièrement.
+    float floorY=-99; for(float x=ChimExit.x-2.5f;x<=ChimExit.x+1.5f;x+=.25f) for(float z=ChimZ-2.6f;z<=ChimZ+2.6f;z+=.25f) floorY=Mathf.Max(floorY,H(x,z)); floorY+=.04f;
     for(int k=0;k<=K;k++){ var c=ChimPath[k]; var tan=(ChimPath[Mathf.Min(k+1,K)]-ChimPath[Mathf.Max(k-1,0)]).normalized; var a=Vector3.forward; var b=Vector3.Cross(tan,a).normalized;
       float r=ChimR+.15f*Mathf.Sin(k*.45f);
-      for(int j=0;j<=ChimJ;j++){ float ph=Mathf.PI*2*j/ChimJ; var dir=a*Mathf.Cos(ph)+b*Mathf.Sin(ph); var p=c+dir*r; p+=dir*(N3(p*1.2f)*.45f+N3(p*3f)*.12f); g[k,j]=p; } }
+      float nearExit=Mathf.SmoothStep(0,1,Mathf.Clamp01((1f-Vector3.Distance(c,ChimExit)/5f)*1.8f));
+      for(int j=0;j<=ChimJ;j++){ float ph=Mathf.PI*2*j/ChimJ; var dir=a*Mathf.Cos(ph)+b*Mathf.Sin(ph); var p=c+dir*r; p+=dir*(N3(p*1.2f)*.45f+N3(p*3f)*.12f);
+        if(nearExit>0&&p.y<floorY){ sandy[k,j]=nearExit; p.y=Mathf.Lerp(p.y,floorY+(N3(p*2f)-.5f)*.08f,nearExit); } g[k,j]=p; } }
     float Light(int k)=>ChimLight(k);
     int b0=m.v.Count;
     for(int k=0;k<=K;k++) for(int j=0;j<=ChimJ;j++){ var p=g[k,j]; var dk=g[Mathf.Min(k+1,K),j]-g[Mathf.Max(k-1,0),j]; var dj=g[k,(j+1)%ChimJ]-g[k,(j+ChimJ-1)%ChimJ];
-      var nn=Vector3.Cross(dk,dj).normalized; if(Vector3.Dot(nn,ChimPath[k]-p)<0) nn=-nn; m.Add(p,nn,CaveRock(p,.95f,Light(k))); }
+      var nn=Vector3.Cross(dk,dj).normalized; if(Vector3.Dot(nn,ChimPath[k]-p)<0) nn=-nn;
+      var col=CaveRock(p,.95f,Light(k)); if(sandy[k,j]>0){ var sand=Color.Lerp(new Color(.80f,.71f,.53f),new Color(.66f,.60f,.47f),N3(p*.6f)); sand.a=col.a; col=Color.Lerp(col,sand,sandy[k,j]); } m.Add(p,nn,col); }
     for(int k=0;k<K;k++) for(int j=0;j<ChimJ;j++){ int a=b0+k*(ChimJ+1)+j,c=a+ChimJ+1; m.Tri(a,c,a+1); m.Tri(a+1,c,c+1); }
     // bord du trou sur le plateau : de la roche qui recouvre le sable découpé, et se fond dans le sable
     { int r0=m.v.Count; for(int j=0;j<=ChimJ;j++){ var top=g[0,j]; var d=new Vector3(top.x-ChimTop.x,0,top.z-ChimZ).normalized; float ph=Mathf.PI*2*j/ChimJ;
@@ -233,7 +244,7 @@ public static class BuildWorld {
     var rocks=Enumerable.Range(0,4).Select(i=>Rock(2,i*3.7f+1)).ToArray(); var big=Enumerable.Range(0,4).Select(i=>Rock(3,i*5.1f+2,.8f)).ToArray();
     var branch=new[]{Branching(1),Branching(2),Branching(3)}; var fans=new[]{Fan(4),Fan(5),Fan(6)}; var brain=Brain(); var sponge=new[]{Sponge(7),Sponge(8)}; var table=new[]{Table(9),Table(10)}; var grass=new[]{Grass(11,11,.75f,.016f),Grass(12,11,.95f,.018f)}; var kelp=Grass(13,7,2.2f,.05f);
     rnd=new(21); const float dc0=16f; var reefC=new Dictionary<Vector2Int,MD>(); var rockC=new Dictionary<Vector2Int,MD>(); MD Chunk(Dictionary<Vector2Int,MD> d,Vector3 p){ var k=new Vector2Int(Mathf.FloorToInt(p.x/dc0),Mathf.FloorToInt(p.z/dc0)); if(!d.TryGetValue(k,out var m)) d[k]=m=new MD(); return m; }
-    Quaternion Yaw()=>Quaternion.Euler(0,R(0,360),0); bool Clear(float x,float z)=>Vector2.Distance(new(x,z),WreckXZ)>11&&Vector2.Distance(new(x,z),Vector2.zero)>2.6f&&!InArch(x,z)&&!InChimney(x,z);
+    Quaternion Yaw()=>Quaternion.Euler(0,R(0,360),0); bool Clear(float x,float z)=>Vector2.Distance(new(x,z),WreckXZ)>11&&Vector2.Distance(new(x,z),Vector2.zero)>2.6f&&Vector2.Distance(new(x,z),StartXZ)>2.6f&&!InArch(x,z)&&!InChimney(x,z);
     Color[] coral={new(.95f,.42f,.30f),new(.93f,.60f,.22f),new(.80f,.35f,.62f),new(.52f,.40f,.82f),new(.90f,.83f,.48f),new(.42f,.70f,.45f)}; Color[] gorg={new(.80f,.10f,.16f),new(.62f,.16f,.50f),new(.97f,.58f,.10f),new(.86f,.22f,.12f)};
     Color Pick(Color[] a)=>a[rnd.Next(a.Length)]*R(.8f,1.1f);
 
@@ -252,19 +263,19 @@ public static class BuildWorld {
       var al=archG.AddComponent<CaveLight>(); al.axis=Enumerable.Range(0,ArchK+1).Select(k=>new Vector3(ArchCX,ArchBase+1.4f,ArchZ0+ArchLen*k/ArchK)).ToArray(); al.light=Enumerable.Range(0,ArchK+1).Select(k=>Mathf.Lerp(.75f,.2f,Mathf.Sqrt(Mathf.Min(k,ArchK-k)/(ArchK*.5f)))).ToArray(); al.radius=ArchInnerW/2+.2f; }
 
     var colliders=GO("Gros rochers",world).transform; var bigM=big.Select((b,i)=>Save(b,"Rocher_"+i)).ToArray(); var spots=new List<Vector4>();
-    for(int i=0;i<70;i++){ float x,z; int guard=0; do{ z=R(-125,125); x=i<42?WallX(z)+R(1.5f,7f):R(0,48);} while(!Clear(x,z)&&guard++<50); float s=i<42?R(.7f,2.0f):R(.7f,2.3f); if(new Vector2(x,z).magnitude<s*1.6f+2.5f) continue; var p=new Vector3(x,H(x,z)-s*.12f,z); int k=rnd.Next(4); var g=GO("Rocher",colliders,bigM[k],mRock); g.transform.SetPositionAndRotation(p,Yaw()); g.transform.localScale=new Vector3(s,s*R(.8f,1.3f),s); g.AddComponent<MeshCollider>().sharedMesh=bigM[k]; spots.Add(new Vector4(x,p.y,z,s)); }
-    for(int i=0;i<520;i++){ float z=R(-130,130),x=R()<.5f?WallX(z)+R(.5f,6f):R(-2,50); if(!Clear(x,z)) continue; float s=R(.1f,.45f); var p=new Vector3(x,H(x,z),z); Chunk(rockC,p).Append(rocks[rnd.Next(4)],Matrix4x4.TRS(p,Yaw(),new Vector3(s*R(.8f,1.4f),s,s)),Color.white); }
+    for(int i=0;i<70;i++){ float x,z; int guard=0; do{ z=R(-125,125); x=i<42?WallX(z)+R(1.5f,7f):R(0,48);} while(!Clear(x,z)&&guard++<50); float s=i<42?R(.7f,2.0f):R(.7f,2.3f); if(new Vector2(x,z).magnitude<s*1.6f+2.5f) continue; var p=new Vector3(x,H(x,z)-s*.12f,z); if(ChimDistance(p)<ChimCut+s*1.6f) continue; int k=rnd.Next(4); var g=GO("Rocher",colliders,bigM[k],mRock); g.transform.SetPositionAndRotation(p,Yaw()); g.transform.localScale=new Vector3(s,s*R(.8f,1.3f),s); g.AddComponent<MeshCollider>().sharedMesh=bigM[k]; spots.Add(new Vector4(x,p.y,z,s)); }
+    for(int i=0;i<520;i++){ float z=R(-130,130),x=R()<.5f?WallX(z)+R(.5f,6f):R(-2,50); if(!Clear(x,z)) continue; float s=R(.1f,.45f); var p=new Vector3(x,H(x,z),z); if(ChimDistance(p)<ChimCut+.6f) continue; Chunk(rockC,p).Append(rocks[rnd.Next(4)],Matrix4x4.TRS(p,Yaw(),new Vector3(s*R(.8f,1.4f),s,s)),Color.white); }
     Physics.SyncTransforms();
-    int corals=0; void Coral(Vector3 p,Vector3 nn,float fanBias){ corals++; var c=Chunk(reefC,p); float q=R(); var up=Vector3.Slerp(Vector3.up,nn,nn.y<.5f?.72f:.5f).normalized; var rot=Quaternion.FromToRotation(Vector3.up,up)*Yaw();
+    int corals=0; void Coral(Vector3 p,Vector3 nn,float fanBias){ if(ChimDistance(p)<ChimCut+.8f) return; corals++; var c=Chunk(reefC,p); float q=R(); var up=Vector3.Slerp(Vector3.up,nn,nn.y<.5f?.72f:.5f).normalized; var rot=Quaternion.FromToRotation(Vector3.up,up)*Yaw();
       if(R()<fanBias){ var flow=Quaternion.LookRotation(Vector3.ProjectOnPlane(new Vector3(R(-.35f,.35f),R(-.2f,.2f),1),up).normalized,up); c.Append(fans[rnd.Next(3)],Matrix4x4.TRS(p-up*.03f,flow,Vector3.one*R(.6f,1.75f)),Pick(gorg)); return; }
       if(q<.38f) c.Append(branch[rnd.Next(3)],Matrix4x4.TRS(p,rot,Vector3.one*R(.45f,1.05f)),Pick(coral)); else if(q<.60f) c.Append(brain,Matrix4x4.TRS(p,rot,Vector3.one*R(.12f,.42f)),Color.Lerp(Pick(coral),new Color(.7f,.7f,.4f),.4f)); else if(q<.84f) c.Append(sponge[rnd.Next(2)],Matrix4x4.TRS(p,rot,Vector3.one*R(.4f,.95f)),Pick(coral)); else c.Append(table[rnd.Next(2)],Matrix4x4.TRS(p,Quaternion.Slerp(rot,Yaw(),.7f),Vector3.one*R(.4f,1.0f)),Pick(coral)); }
-    for(int i=0;i<2500;i++){ var a=wallAnchors[rnd.Next(wallAnchors.Count)]; if(P(a.p.z*.09f+7,a.p.y*.16f)<.36f) continue; if(InArch(a.p.x,a.p.z)&&a.p.y<ArchBase+ArchInnerH+ArchThick+1.5f) continue; if(Mathf.Abs(a.p.z-ChimZ)<4.6f&&Mathf.Abs(a.p.y-ChimExit.y)<4.6f) continue; Coral(a.p,a.n,a.n.y>.75f?.12f:.55f); }
+    for(int i=0;i<2500;i++){ var a=wallAnchors[rnd.Next(wallAnchors.Count)]; if(P(a.p.z*.09f+7,a.p.y*.16f)<.36f) continue; if(InArch(a.p.x,a.p.z)&&a.p.y<ArchBase+ArchInnerH+ArchThick+1.5f) continue; if(Mathf.Abs(a.p.z-ChimZ)<4.6f&&Mathf.Abs(a.p.y-ChimExit.y)<4.6f) continue; if(Vector2.Distance(new(a.p.x,a.p.z),StartXZ)<2.6f) continue; Coral(a.p,a.n,a.n.y>.75f?.12f:.55f); }
     { var av=archMesh.vertices; var an=archMesh.normals; int placed=0; for(int i=0;i<4000&&placed<110;i++){ int k=rnd.Next(av.Length); var p=av[k]; var nn=an[k]; if(nn.y<-.15f||p.y<H(p.x,p.z)+.15f) continue; if(new Vector2(p.x-ArchCX,p.y-ArchBase).magnitude<ArchInnerW/2+.9f) continue; Coral(p,nn,.45f); placed++; } }
     for(int i=0;i<34;i++){ float a=R(0,6.28f), r=R(4.6f,6.0f); float x=ChimTop.x+Mathf.Cos(a)*r, z=ChimZ+Mathf.Sin(a)*r; Coral(new Vector3(x,H(x,z),z),NormalAt(x,z),.35f); }
     for(int i=0;i<26;i++){ float a=R(0,6.28f), r=R(4.4f,5.4f); float y=ChimExit.y+Mathf.Sin(a)*r, z=ChimZ+Mathf.Cos(a)*r; if(y<H(ChimExit.x+1,z)+.3f) continue; var p=new Vector3(WallFaceX(y,z)+.05f,y,z); Coral(p,new Vector3(1,.2f,0).normalized,.6f); }
     foreach(var s in spots){ int k=Mathf.RoundToInt(s.w*4); for(int i=0;i<k;i++){ float a=R(0,6.28f),r=R(.1f,1.0f)*s.w; if(Physics.Raycast(new Vector3(s.x+Mathf.Cos(a)*r,s.y+s.w*2.5f+1,s.z+Mathf.Sin(a)*r),Vector3.down,out var hit,12)&&Clear(hit.point.x,hit.point.z)) Coral(hit.point,hit.normal,.3f); } }
     for(int i=0;i<260;i++){ float z=R(-125,125),x=R(-2,46); if(!Clear(x,z)||P(x*.07f+40,z*.07f)<.5f) continue; Coral(new Vector3(x,H(x,z)-.03f,z),NormalAt(x,z),.2f); }
-    int tufts=0; for(int i=0;i<9000&&tufts<1300;i++){ float z=R(-130,130); bool top=R()<.45f; float x=top?R(-34,WallX(z)-7f):R(2,48); if(!Clear(x,z)||P(x*.06f+90,z*.06f+11)<.55f) continue; var p=new Vector3(x,H(x,z),z); Chunk(reefC,p).Append(grass[rnd.Next(2)],Matrix4x4.TRS(p,Yaw(),Vector3.one*R(.8f,1.3f)),Color.Lerp(new Color(.25f,.42f,.14f),new Color(.38f,.50f,.17f),R())); tufts++; }
+    int tufts=0; for(int i=0;i<9000&&tufts<1300;i++){ float z=R(-130,130); bool top=R()<.45f; float x=top?R(-34,WallX(z)-7f):R(2,48); if(!Clear(x,z)||P(x*.06f+90,z*.06f+11)<.55f) continue; var p=new Vector3(x,H(x,z),z); if(ChimDistance(p)<ChimCut+.6f) continue; Chunk(reefC,p).Append(grass[rnd.Next(2)],Matrix4x4.TRS(p,Yaw(),Vector3.one*R(.8f,1.3f)),Color.Lerp(new Color(.25f,.42f,.14f),new Color(.38f,.50f,.17f),R())); tufts++; }
 
     // ---------- épave ----------
     var wm=Save(Wreck(),"Epave"); var w=GO("Épave",world,wm,mWreck); w.transform.SetPositionAndRotation(new Vector3(WreckXZ.x,H(WreckXZ.x,WreckXZ.y)-.7f,WreckXZ.y),Quaternion.Euler(3,-24,13)); w.AddComponent<MeshCollider>().sharedMesh=wm; Physics.SyncTransforms();
@@ -282,7 +293,9 @@ public static class BuildWorld {
     var rays=GO("Rayons de soleil",world,null,null,false).transform; rnd=new(5); for(int i=0;i<9;i++){ var g=GO("Rayon",rays,rayMesh,mRay,false); g.transform.position=new Vector3(R(-9,18),-.3f,R(-22,40)); g.transform.rotation=Quaternion.FromToRotation(Vector3.down,(sun.transform.forward+Vector3.down*.8f).normalized)*Yaw(); g.transform.localScale=new Vector3(R(.6f,1.5f),1,R(.6f,1.5f)); }
 
     // ---------- plongeur ----------
-    var rig=new GameObject("Plongeur"); rig.transform.position=new Vector3(0,-2.4f,-2.6f); var cc=rig.AddComponent<CharacterController>(); cc.radius=.28f; cc.height=.7f; cc.slopeLimit=90; cc.stepOffset=.1f; cc.skinWidth=.03f; cc.minMoveDistance=0;
+    Physics.SyncTransforms(); float startGround=Physics.Raycast(new Vector3(StartXZ.x,1,StartXZ.y),Vector3.down,out var startHit,40)?startHit.point.y:H(StartXZ.x,StartXZ.y);
+    var startEye=new Vector3(StartXZ.x,Mathf.Max(-StartDepth,startGround+1f),StartXZ.y); var startLook=Quaternion.LookRotation(new Vector3(-StartXZ.x,0,-StartXZ.y));
+    var rig=new GameObject("Plongeur"); rig.transform.SetPositionAndRotation(startEye,startLook); var cc=rig.AddComponent<CharacterController>(); cc.radius=.28f; cc.height=.7f; cc.slopeLimit=90; cc.stepOffset=.1f; cc.skinWidth=.03f; cc.minMoveDistance=0;
     var off=new GameObject("Camera Offset").transform; off.SetParent(rig.transform,false); var camGo=new GameObject("Main Camera"){tag="MainCamera"}; camGo.transform.SetParent(off,false); var cam=camGo.AddComponent<Camera>(); cam.nearClipPlane=.05f; cam.farClipPlane=38; cam.gameObject.AddComponent<DecorCulling>(); cam.clearFlags=CameraClearFlags.Skybox; cam.backgroundColor=Color.black; cam.allowHDR=false; cam.fieldOfView=75; camGo.AddComponent<AudioListener>(); var cd=camGo.AddComponent<UniversalAdditionalCameraData>(); cd.renderPostProcessing=false; cd.renderShadows=false; cd.requiresColorOption=CameraOverrideOption.Off; cd.requiresDepthOption=CameraOverrideOption.Off;
     Driver(camGo,"<XRHMD>/centerEyePosition","<XRHMD>/centerEyeRotation","<XRHMD>/trackingState");
     var xo=rig.AddComponent<XROrigin>(); xo.Camera=cam; xo.CameraFloorOffsetObject=off.gameObject; xo.Origin=rig; xo.RequestedTrackingOriginMode=XROrigin.TrackingOriginMode.Device; xo.CameraYOffset=0;
@@ -390,8 +403,8 @@ public static class BuildWorld {
     var env=new GameObject("Environnement sous-marin").AddComponent<UnderwaterEnvironment>(); env.causticTexture=caustic; env.sun=sun; env.diver=dc; env.waterSurface=surface.transform;
 
     // ardoise d'instructions
-    var slate=new MD(); slate.Box(Vector3.zero,new(.47f,.36f,.012f),A(new Color(.80f,.84f,.84f))); slate.Box(new(0,.375f,0),new(.1f,.03f,.02f),A(new Color(.95f,.45f,.05f))); var sl=GO("Ardoise",world,Save(slate,"Ardoise"),mGear,false); sl.transform.position=new Vector3(.95f,-2.35f,-.75f); sl.transform.rotation=Quaternion.LookRotation(new Vector3(.95f,0,1.85f));
-    Text("Consignes",sl.transform,new(0,0,-.016f),new(.86f,.66f),.36f,"<size=135%><b>Ta plongée</b></size>\n<b>Stick droit</b> : palmer vers où tu regardes\n<b>Pour tourner</b> : tourne la tête ou le corps\n<b>Poignées</b> : serrer et tirer l'eau pour nager\n\n<b>Inflateur (main gauche)</b>\n<color=#0A7A30><b>Y</b> : gonfler, pour monter</color>\n<color=#B01510><b>X</b> : purger, pour descendre</color>\n<size=88%>(lève l'inflateur à l'épaule pour purger)</size>\n\n<b>Ordinateur</b> : poignet droit    <b>A</b> : lampe\nDescends à 20 m et longe le tombant à gauche.\nLe fil jaune mène à l'épave. À voir : l'arche au pied du tombant, la cheminée du plateau (lampe !). Remonte à 50 bar.",TextAlignmentOptions.TopLeft,new Color(.03f,.08f,.12f));
+    var slate=new MD(); slate.Box(Vector3.zero,new(.47f,.36f,.012f),A(new Color(.80f,.84f,.84f))); slate.Box(new(0,.375f,0),new(.1f,.03f,.02f),A(new Color(.95f,.45f,.05f))); var sl=GO("Ardoise",world,Save(slate,"Ardoise"),mGear,false); var slFwd=startLook*Vector3.forward; var slRight=startLook*Vector3.right; sl.transform.position=startEye+slFwd*1.75f+slRight*.85f+Vector3.down*.05f; sl.transform.rotation=Quaternion.LookRotation(Vector3.ProjectOnPlane(sl.transform.position-startEye,Vector3.up));
+    Text("Consignes",sl.transform,new(0,0,-.016f),new(.86f,.66f),.36f,"<size=135%><b>Ta plongée</b></size>\n<b>Stick droit</b> : palmer vers où tu regardes\n<b>Pour tourner</b> : tourne la tête ou le corps\n<b>Poignées</b> : serrer et tirer l'eau pour nager\n\n<b>Inflateur (main gauche)</b>\n<color=#0A7A30><b>Y</b> : gonfler, pour monter</color>\n<color=#B01510><b>X</b> : purger, pour descendre</color>\n<size=88%>(lève l'inflateur à l'épaule pour purger)</size>\n\n<b>Ordinateur</b> : poignet droit    <b>A</b> : lampe\nVa à la ligne et descends le long du tombant.\nLe fil jaune mène à l'épave. À voir : l'arche au pied du tombant, la cheminée du plateau (lampe !). Remonte à 50 bar.",TextAlignmentOptions.TopLeft,new Color(.03f,.08f,.12f));
 
     // limite de la zone
     var nq=new MD(); nq.Add(new(-7,-7,0),Vector3.back,Color.white); nq.Add(new(7,-7,0),Vector3.back,Color.white); nq.Add(new(7,7,0),Vector3.back,Color.white); nq.Add(new(-7,7,0),Vector3.back,Color.white); nq.Tri(0,2,1); nq.Tri(0,3,2); var nm=Save(nq,"Filet"); var mNet=Mat("FiletLimite","Plongee/Filet");
@@ -406,7 +419,7 @@ public static class BuildWorld {
     string sp2=Root+"/Scenes/Plongee.unity"; EditorSceneManager.SaveScene(scene,sp2); EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(sp2,true)};
     string per=$"corail {branch[0].t.Count/3} gorgone {fans[0].t.Count/3} eponge {sponge[0].t.Count/3} cerveau {brain.t.Count/3} table {table[0].t.Count/3} herbe {grass[0].t.Count/3}";
     long tris=UnityEngine.Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None).Where(f=>f.sharedMesh!=null).Sum(f=>(long)f.sharedMesh.triangles.Length/3); int rend=UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Length;
-    return $"ok : {tris} triangles au total, {rend} renderers, {corals} coraux, {tufts} touffes, [{per}], fond a l'origine {H(0,0):0.0} m, epave {H(WreckXZ.x,WreckXZ.y):0.0} m, arche x={ArchCX:0.0} base={ArchBase:0.0} passage libre={ArchClearance():0.00} m, cheminee entree=({ChimTop.x:0.0},{ChimTop.y:0.0},{ChimZ:0}) sortie=({ChimExit.x:0.0},{ChimExit.y:0.0})";
+    return $"ok : {tris} triangles au total, {rend} renderers, {corals} coraux, {tufts} touffes, [{per}], fond a l'origine {H(0,0):0.0} m, depart ({startEye.x:0.0},{startEye.y:0.0},{startEye.z:0.0}) sol {startGround:0.0} cap {startLook.eulerAngles.y:0}, epave {H(WreckXZ.x,WreckXZ.y):0.0} m, arche x={ArchCX:0.0} base={ArchBase:0.0} passage libre={ArchClearance():0.00} m, cheminee entree=({ChimTop.x:0.0},{ChimTop.y:0.0},{ChimZ:0}) sortie=({ChimExit.x:0.0},{ChimExit.y:0.0})";
   }
 
   static void Driver(GameObject g,string p,string r,string t){ var d=g.AddComponent<TrackedPoseDriver>(); d.positionInput=new InputActionProperty(new InputAction("Position",InputActionType.Value,p,expectedControlType:"Vector3")); d.rotationInput=new InputActionProperty(new InputAction("Rotation",InputActionType.Value,r,expectedControlType:"Quaternion")); d.trackingStateInput=new InputActionProperty(new InputAction("Suivi",InputActionType.Value,t,expectedControlType:"Integer")); }

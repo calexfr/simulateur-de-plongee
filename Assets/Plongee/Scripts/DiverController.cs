@@ -25,6 +25,10 @@ namespace PlongeeVR
         public bool stickTurn = false;
         public float snapTurnDegrees = 30f;
 
+        [Header("Départ")]
+        [Tooltip("Réglage du gilet au départ : 0 = équilibre exact, négatif = légèrement lourd (kg).")]
+        public float startTrimKg = 0f;
+
         [Header("Zone de plongée (x, z)")]
         public Vector2 areaMin = new Vector2(-24f, -118f);
         public Vector2 areaMax = new Vector2(42f, 118f);
@@ -53,6 +57,11 @@ namespace PlongeeVR
         /// <summary>Débit de purge, de 0 à 1, selon la hauteur de l'inflateur (réglé par Inflator).</summary>
         public float PurgeEfficiency { get; set; } = 1f;
         public Vector3 Velocity { get; private set; }
+        /// <summary>
+        /// Vrai au départ : le plongeur est tenu à sa profondeur, seule sa respiration le fait légèrement bouger
+        /// (comme un moniteur qui tient son élève). Dès qu'il palme, nage ou touche l'inflateur, la physique reprend.
+        /// </summary>
+        public bool HoldingStart { get; private set; }
         /// <summary>Faux : le plongeur ne consomme plus, ne bouge plus (écran de fin).</summary>
         public bool Active { get; set; } = true;
 
@@ -61,7 +70,7 @@ namespace PlongeeVR
         Quaternion startRotation;
         Vector3 lastLeft, lastRight, leftVelocity, rightVelocity;
         bool turnReady = true;
-        float hapticTimer;
+        float hapticTimer, holdY;
 
         void Awake()
         {
@@ -90,7 +99,11 @@ namespace PlongeeVR
             State = new DiverState();
             Deco = new DecoModel();
             Depth = MaxDepth = Mathf.Max(0f, -startPosition.y);
-            State.TrimNeutral(Depth);
+            // Gilet en équilibre à la profondeur de départ ; près de la surface cet équilibre est instable
+            // (l'air se dilate en montant) : le plongeur est donc tenu à sa profondeur jusqu'à son premier geste.
+            State.TrimNeutral(Depth, startTrimKg);
+            HoldingStart = true;
+            holdY = transform.position.y;
             DiveSeconds = AscentRate = Effort = 0f;
             Velocity = Vector3.zero;
             lastLeft = leftHand.localPosition;
@@ -116,7 +129,13 @@ namespace PlongeeVR
 
             UpdateBcd(dt);
             Vector3 force = SwimForce(dt);
-            force += Vector3.up * (State.NetBuoyancyKg(Depth, LungLitres) * 9.81f);
+            if (HoldingStart && (Controls.Fins.ReadValue<Vector2>().magnitude > 0.12f || Controls.Inflate.IsPressed() || Controls.Deflate.IsPressed() || Effort > 0.15f))
+                HoldingStart = false;
+            if (HoldingStart)
+                // Tenu à la profondeur de départ, avec le petit balancement de la respiration.
+                force += Vector3.up * ((holdY + LungLitres * 0.08f - transform.position.y) * 60f - Velocity.y * 40f);
+            else
+                force += Vector3.up * (State.NetBuoyancyKg(Depth, LungLitres) * 9.81f);
             force += Drag(Velocity);
             Velocity += force / EffectiveMass * dt;
             Move(dt);
@@ -188,6 +207,12 @@ namespace PlongeeVR
         {
             float into = Vector3.Dot(Velocity, hit.normal);
             if (into < 0f) Velocity -= hit.normal * (into * 1.05f);
+            // Posé sur un fond presque plat sans palmer : le sable freine, on ne glisse pas vers le bord du tombant.
+            if (hit.normal.y > 0.55f && Controls.Fins.ReadValue<Vector2>().magnitude < 0.12f)
+            {
+                float keep = Mathf.Exp(-Time.deltaTime * 8f);
+                Velocity = new Vector3(Velocity.x * keep, Velocity.y, Velocity.z * keep);
+            }
         }
 
         void UpdateTurn()

@@ -54,10 +54,11 @@ namespace PlongeeVR
         public void VentOverpressure(float depth)
             => BcdSurfaceLitres = Math.Min(BcdSurfaceLitres, BcdMaxLitres * AmbientBar(depth));
 
-        public void TrimNeutral(float depth)
+        /// <summary>Règle le gilet pour être en équilibre à cette profondeur ; biasKg négatif = très légèrement lourd.</summary>
+        public void TrimNeutral(float depth, float biasKg = 0f)
         {
             BcdSurfaceLitres = 0f;
-            BcdSurfaceLitres = Math.Max(0f, -NetBuoyancyKg(depth, 0f)) * AmbientBar(depth);
+            BcdSurfaceLitres = Math.Max(0f, -NetBuoyancyKg(depth, 0f) + biasKg) * AmbientBar(depth);
         }
 
         public void Refill() => TankBar = StartBar;

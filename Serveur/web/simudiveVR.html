@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIMUDIVE VR · Console du directeur de plongée</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="claude:search" content="Simulateur pédagogique de plongée sous-marine en bouteille pour deux joueurs sur le même écran. Chaque plongeur gère sa stab, surveille son ordinateur de plongée (décompression Bühlmann ZH-L16C avec facteurs de gradient) et échange des signes. Vue en coupe de la mer avec la surface, le fond et une échelle de profondeur, puis un débriefing avec le profil de plongée.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/600.css">
+<style>
+:root{--bg:#06111c;--panel:#0c1b2b;--panel2:#10243a;--line:rgba(255,255,255,.08);--text:#e7eef5;--muted:#8ea3b8;
+--p1:#ff9f43;--p2:#4cc9f0;--ok:#3ddc84;--warn:#ffd166;--bad:#ef476f;--cyan:#38d6d9;}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.35 Inter,system-ui,sans-serif;overflow:hidden}
+button{font-family:inherit}
+#app{display:grid;grid-template-rows:auto 1fr;height:100vh}
+
+/* ---------- bande du haut ---------- */
+#band{display:grid;grid-template-columns:1fr auto 1.35fr;gap:12px;padding:8px 12px;background:linear-gradient(#10243a,#0a1928);border-bottom:1px solid var(--line)}
+.groups{display:flex;gap:10px;min-width:0}
+.group{flex:1;min-width:0;background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.group h3{margin:0 0 4px;font:600 10.5px Inter;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:4px 8px}
+.f label{display:block;font-size:10.5px;color:var(--muted);margin-bottom:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f input,.f select{width:100%;background:#061321;color:var(--text);border:1px solid #23405c;border-radius:5px;padding:2px 5px;font:12px Inter;height:24px}
+.f input:focus,.f select:focus{outline:none;border-color:var(--p2)}
+.f .hint{font-size:10px;color:var(--warn);margin-top:1px}
+.f .hint:empty{display:none}
+input:disabled,select:disabled{opacity:.6;cursor:not-allowed}
+#controls{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:270px}
+.logo{font:700 28px/1 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.08em}
+.logo span{color:var(--p2)}
+.logo .ver{font:700 12px Inter,sans-serif;letter-spacing:.04em;color:#0b1d2e;background:var(--p2);border-radius:4px;padding:2px 5px;margin-left:6px;vertical-align:top;position:relative;top:2px}
+.logo small{display:block;font:600 10px Inter;letter-spacing:.14em;color:var(--muted);text-align:center;margin-top:2px}
+.startrow{display:flex}
+#btnStart{background:#e3242b;color:#fff;border:0;font:700 18px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.05em;padding:0 18px;height:42px;border-radius:7px 0 0 7px;cursor:pointer;text-transform:uppercase}
+#btnStart:hover{filter:brightness(1.12)}
+#btnStart.end{background:#6b7785}
+#chrono{background:#2a2e35;color:#3ddc84;font:700 28px 'Barlow Condensed','Arial Narrow',sans-serif;height:42px;padding:0 16px;display:flex;align-items:center;justify-content:center;border-radius:0 7px 7px 0;min-width:100px;font-variant-numeric:tabular-nums}
+.tools{display:flex;gap:4px}
+.tbtn{background:#132b44;border:1px solid #23405c;color:var(--text);border-radius:5px;height:26px;padding:0 9px;font:600 12px Inter;cursor:pointer}
+.tbtn:hover{border-color:var(--p2)}
+.tbtn.on{background:var(--warn);color:#111;border-color:var(--warn)}
+
+/* ---------- zone principale ---------- */
+#main{display:grid;grid-template-columns:300px 1fr 300px;min-height:0}
+.col{background:var(--panel);overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:8px;min-height:0}
+#col1{border-right:1px solid var(--line)} #col2{border-left:1px solid var(--line)}
+.col h2{display:flex;align-items:center;gap:7px;margin:0;font:700 16px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.dot{width:11px;height:11px;border-radius:50%}
+.sec{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px}
+.sec h4{margin:0 0 5px;font:600 10.5px Inter;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+.sec h4 button{background:none;border:0;color:var(--p2);font:600 10.5px Inter;cursor:pointer;padding:0}
+.dfields{grid-template-columns:1fr 1fr}
+.summary{font-size:11.5px;color:var(--muted);display:none}
+.sec.collapsed .fields{display:none}
+.sec.collapsed .summary{display:block}
+.col.off{opacity:.35;pointer-events:none}
+
+/* ---------- ordinateur ---------- */
+.ordi{position:relative;background:#000;border-radius:12px;padding:5px 8px 3px;border:4px solid #23262b;box-shadow:0 0 0 1px #3a3d42,0 6px 18px rgba(0,0,0,.4);font-family:'Barlow Condensed','Arial Narrow',sans-serif;color:#fff;cursor:pointer;user-select:none}
+.ordi .row{display:flex;justify-content:space-between;align-items:flex-end;height:47px}
+.ordi .big{display:flex;align-items:baseline;gap:3px}
+.ordi .v{font-size:48px;font-weight:700;line-height:.92;font-variant-numeric:tabular-nums}
+.ordi .v small{font-size:22px;vertical-align:top;position:relative;top:2px}
+.ordi .u{font-size:11px;color:var(--cyan);font-weight:600;letter-spacing:.03em}
+.ordi .side{display:flex;align-items:flex-end;gap:5px;border-left:2px solid #1f1f1f;padding-left:6px;height:100%}
+.ordi .lbl{font-size:11px;line-height:1.05;color:var(--cyan);text-align:right;font-weight:600;text-transform:uppercase;padding-bottom:3px}
+.ordi .v2{font-size:38px;font-weight:700;line-height:.92;font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
+.ordi .bar{height:5px;background:#1a1a1a;margin:3px 0;position:relative;overflow:hidden}
+.ordi .bar i{position:absolute;left:0;top:0;bottom:0;width:0;background:#d63ad6}
+.ordi .msg{position:absolute;left:8px;right:8px;top:50%;transform:translateY(-50%);text-align:center;font:700 24px/1.1 'Barlow Condensed','Arial Narrow',sans-serif;padding:4px;border-radius:5px;display:none;letter-spacing:.03em}
+.msg.red{background:#e3242b;color:#fff}
+.msg.yel{background:#ffd166;color:#111}
+.msg.blink{animation:blink .7s steps(2) infinite}
+@keyframes blink{50%{background:#8a1016}}
+.ordi .foot{display:flex;justify-content:space-between;font:600 9px Inter;color:#5d6670;letter-spacing:.08em;margin-top:2px}
+
+/* ---------- variables ---------- */
+.var{display:grid;grid-template-columns:86px 1fr 52px 26px;align-items:center;gap:6px;height:27px}
+.var .vl{font-size:12px}
+.var .vv{font-size:11.5px;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.var input[type=range]{width:100%;margin:0}
+#col1 .var input{accent-color:var(--p1)} #col2 .var input{accent-color:var(--p2)}
+.var.auto input{pointer-events:none;opacity:.75}
+.ma{width:26px;height:21px;border-radius:4px;border:1px solid #23405c;background:#061321;color:var(--muted);font:700 11px Inter;cursor:pointer}
+.ma.auto{background:var(--ok);color:#06111c;border-color:var(--ok)}
+.varhelp{font-size:10.5px;color:var(--muted);margin-top:3px}
+
+/* ---------- scène ---------- */
+#scene{position:relative;min-width:0;min-height:0;overflow:hidden;background:#0b2a40}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stab{position:absolute;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:2}
+#stab1{left:10px} #stab2{right:58px}
+.stab button{width:48px;height:58px;border-radius:9px;border:0;font:700 30px/1 'Barlow Condensed','Arial Narrow',sans-serif;cursor:pointer;color:#111;user-select:none;touch-action:none;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.stab .lab{writing-mode:vertical-rl;transform:rotate(180deg);font:700 13px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.08em;padding:6px 3px;border-radius:6px;color:#111}
+#stab1 button,#stab1 .lab{background:var(--p1)}
+.gauge{position:relative;width:16px;height:84px;background:rgba(0,0,0,.5);border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,.2)}
+.gauge span{position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:#fff}
+.gauge i{position:absolute;left:2px;right:2px;border-radius:3px}
+.gtxt{font:700 12px/1.15 'Barlow Condensed','Arial Narrow',sans-serif;text-align:center;background:rgba(0,0,0,.5);padding:2px 5px;border-radius:5px;font-variant-numeric:tabular-nums;min-width:52px}
+body.noaid .gauge,body.noaid .gtxt{display:none}
+#stab2 button,#stab2 .lab{background:var(--p2)}
+.stab button.held{filter:brightness(1.3);transform:scale(.95)}
+.stab .vol{font:700 13px 'Barlow Condensed','Arial Narrow',sans-serif;background:rgba(0,0,0,.5);padding:2px 6px;border-radius:5px;font-variant-numeric:tabular-nums}
+.stab .key{font:600 10px Inter;color:#cfe3f3;background:rgba(0,0,0,.45);padding:1px 5px;border-radius:4px}
+.signs{position:absolute;bottom:8px;display:flex;flex-wrap:wrap;gap:4px;max-width:calc(50% - 40px);z-index:2;background:rgba(6,17,28,.62);padding:6px;border-radius:9px;border:1px solid var(--line)}
+#signs1{left:8px} #signs2{right:56px;justify-content:flex-end}
+.signs .t{width:100%;font:700 11.5px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.07em;text-transform:uppercase}
+#signs1 .t{color:var(--p1)} #signs2 .t{color:var(--p2);text-align:right}
+.sbtn{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);color:var(--text);border-radius:14px;padding:3px 9px;font:12px Inter;cursor:pointer}
+.sbtn:hover{background:rgba(255,255,255,.16)}
+#journal{position:absolute;top:8px;left:70px;width:min(380px,44%);background:rgba(2,10,18,.42);border-radius:8px;padding:4px 8px;font:11.5px/1.45 Inter;color:#dcebf7;pointer-events:none;text-shadow:0 1px 3px #000;z-index:1}
+#journal:empty{display:none}
+#journal div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#journal .t{color:#9fb6c9;font-variant-numeric:tabular-nums}
+#journal .red{color:#ff8fa3} #journal .yel{color:#ffd98a} #journal .ok{color:#8ff0b8}
+#banner{position:absolute;top:10px;right:64px;z-index:3;background:rgba(6,17,28,.85);border:1px solid var(--warn);border-radius:9px;padding:7px 10px;display:none;align-items:center;gap:10px;font-size:12px}
+
+/* ---------- modales ---------- */
+.modal{position:fixed;inset:0;background:rgba(3,10,18,.72);display:none;align-items:center;justify-content:center;z-index:50}
+.modal.show{display:flex}
+.card{background:#0f2236;border:1px solid var(--line);border-radius:14px;max-width:960px;width:94vw;max-height:92vh;overflow:auto;padding:18px 22px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.card h1{margin:0 0 4px;font:700 26px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.04em}
+.card h3{margin:14px 0 6px;font:600 11px Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.card p{margin:4px 0;color:#c9d7e4}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}
+.k{display:flex;align-items:center;gap:8px;font-size:12.5px}
+kbd{display:inline-block;min-width:22px;text-align:center;background:#e7eef5;color:#06111c;border-radius:4px;padding:1px 5px;font:700 11px Inter;box-shadow:0 2px 0 #8ea3b8}
+.go{display:block;margin:16px auto 4px;background:var(--ok);color:#06111c;border:0;border-radius:9px;font:700 19px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.04em;padding:10px 34px;cursor:pointer}
+.disc{font-size:11px;color:var(--muted);text-align:center;margin-top:8px}
+.dtable{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+.dtable th,.dtable td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left}
+.dtable th{color:var(--muted);font-weight:600}
+.todo li{margin:3px 0}
+.brow{display:flex;gap:10px;justify-content:center;margin-top:12px}
+.dpeople{font-size:12px;color:#c9d7e4;margin:2px 0}
+.dpeople b{font-weight:700}
+@media print{
+  @page{margin:12mm}
+  body{background:#fff!important;color:#000!important;overflow:visible!important;height:auto!important}
+  body>*:not(#debrief){display:none!important}
+  #debrief{position:static!important;display:block!important;background:none!important}
+  #debrief .card{background:#fff!important;color:#000!important;border:0!important;box-shadow:none!important;max-width:none!important;width:auto!important;max-height:none!important;overflow:visible!important;padding:0!important}
+  #debrief .card p,#debrief .dpeople,#debrief .dlog{color:#222!important}
+  #debrief .card h3,#debrief .dtable th{color:#555!important}
+  #debrief .dtable th,#debrief .dtable td{border-bottom:1px solid #ccc!important}
+  #debrief .dlog{max-height:none!important;overflow:visible!important}
+  #debrief .brow{display:none!important}
+  #profCv{background:#fff!important;border:1px solid #ccc}
+}
+.brow button{border:0;border-radius:8px;font:700 16px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.04em;padding:8px 20px;cursor:pointer}
+
+/* ---------- console VR ---------- */
+.vrlink{display:flex;align-items:center;gap:7px}
+.vrdot{width:9px;height:9px;border-radius:50%;flex:none}
+.vrlink select{flex:1;min-width:0;background:#061321;color:var(--text);border:1px solid #23405c;border-radius:5px;height:24px;font:12px Inter}
+.vrinfo{font-size:11px;color:var(--muted);white-space:nowrap}
+/* le gilet, la pause et la vitesse se commandent dans le casque : rien à actionner ici */
+body.vr .stab button,body.vr .stab .key,body.vr .signs,body.vr #btnPause,body.vr #btnSpeed,body.vr #btnAid{display:none}
+
+@media (max-width:1180px){#main{grid-template-columns:262px 1fr 262px}.var{grid-template-columns:74px 1fr 48px 26px}.ordi .v{font-size:42px}.ordi .v2{font-size:33px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="band">
+    <div class="groups"><div class="group"><h3>Paramètres de la plongée</h3><div class="fields" id="gA"></div></div></div>
+    <div id="controls">
+      <div class="logo">SIMU<span>DIVE</span><sup class="ver">VR</sup><small>CONSOLE DU DP</small></div>
+      <div class="startrow"><button id="btnStart">Mise à l’eau</button><div id="chrono">00:00</div></div>
+      <div class="tools">
+        <button class="tbtn" id="btnPause" title="Pause (Espace)">⏸ Pause</button>
+        <button class="tbtn" id="btnSpeed" title="Vitesse de simulation (V)">×1</button>
+        <button class="tbtn" id="btnSound" title="Son (M)">🔊</button>
+        <button class="tbtn on" id="btnAid" title="Aide à la stabilisation : jauge, vitesse verticale et équilibre assisté (G)">Aide stab</button>
+        <button class="tbtn" id="btnReset" title="Réinitialiser">↺</button>
+        <button class="tbtn" id="btnHelp" title="Aide (H)">?</button>
+      </div>
+    </div>
+    <div class="groups">
+      <div class="group"><h3>Météo</h3><div class="fields" id="gB"></div></div>
+      <div class="group"><h3>Site</h3><div class="fields" id="gC"></div></div>
+    </div>
+  </header>
+
+  <div id="main">
+    <aside class="col" id="col1"></aside>
+    <section id="scene">
+      <canvas id="cv"></canvas>
+      <div id="journal"></div>
+      <div id="banner"></div>
+      <div class="stab" id="stab1">
+        <span class="key">Z</span>
+        <button data-d="0" data-a="in" title="Gonfler le gilet (Z)">+</button>
+        <div class="lab">STAB P1</div>
+        <button data-d="0" data-a="out" title="Purger le gilet (S)">−</button>
+        <span class="key">S</span>
+        <div class="vol" id="vol1">0.0 L</div>
+        <div class="gauge" id="gauge1" title="Flottabilité : vers le haut = je monte, vers le bas = je coule"><i></i><span></span></div>
+        <div class="gtxt" id="gtxt1"></div>
+      </div>
+      <div class="stab" id="stab2">
+        <span class="key">↑</span>
+        <button data-d="1" data-a="in" title="Gonfler le gilet (↑)">+</button>
+        <div class="lab">STAB P2</div>
+        <button data-d="1" data-a="out" title="Purger le gilet (↓)">−</button>
+        <span class="key">↓</span>
+        <div class="vol" id="vol2">0.0 L</div>
+        <div class="gauge" id="gauge2" title="Flottabilité : vers le haut = je monte, vers le bas = je coule"><i></i><span></span></div>
+        <div class="gtxt" id="gtxt2"></div>
+      </div>
+      <div class="signs" id="signs1"></div>
+      <div class="signs" id="signs2"></div>
+    </section>
+    <aside class="col" id="col2"></aside>
+  </div>
+</div>
+
+<div class="modal show" id="helpModal"><div class="card">
+  <h1>Bienvenue sur SIMU<span style="color:var(--p2)">DIVE</span></h1>
+  <p>Console du directeur de plongée : les deux plongeurs sont dans leur casque, vous les suivez depuis la surface. Réglez la plongée en haut et chaque plongeur dans sa colonne, vérifiez que chaque casque est « en direct », puis cliquez sur <b>Mise à l’eau</b>. L’ordinateur de chaque plongeur, la distance du binôme, les alarmes et le débriefing viennent des casques (décompression : Bühlmann ZH-L16C avec facteurs de gradient).</p>
+  <h3>Commandes</h3>
+  <div class="keys">
+    <div class="k">🥽 Liste en haut de chaque colonne : choisir le casque de P1 et de P2</div>
+    <div class="k">📏 Distance : verte jusqu’à 5 m, jaune jusqu’à 10 m, rouge au-delà</div>
+    <div class="k"><kbd>M</kbd> Couper / remettre le son des alarmes</div>
+    <div class="k"><kbd>H</kbd> Afficher cette aide</div>
+    <div class="k">🖱 Clic sur un ordinateur : change l’info en bas à droite</div>
+    <div class="k"><b>M</b> / <b>A</b> sur les variables : réglage manuel ou automatique</div>
+  </div>
+  <h3>À savoir</h3>
+  <p>Un appui bref sur + ou − donne une petite touche d’air, un appui maintenu un débit continu. La jauge à côté des boutons montre la flottabilité (en haut : je monte, en bas : je coule, vert : équilibré). Avec l’aide stab, quand vous êtes presque équilibré (zone verte), le plongeur compense de lui-même et reste stable. Coupez-la avec <kbd>G</kbd> pour une physique pure, réservée aux confirmés. Le gilet suit la loi de Boyle-Mariotte : en remontant, l’air se dilate et vous fait monter de plus en plus vite. Purgez tôt. La vitesse de remontée maximale suit l’ordinateur de type Quad Ci : 10 m/min entre 10 et 30 m, 5 m/min au-dessus de 10 m. Au départ, purgez franchement la stab en surface : vous videz aussi vos poumons et vous coulez, de plus en plus vite à mesure que la combinaison s’écrase. Donnez de petites touches d’air pour freiner la descente puis vous équilibrer. Le lest conseillé correspond à un équilibre en surface, stab vide, avec 50 bar dans le bloc. La PMU (profondeur maximale d’utilisation) dépend du mélange et de la ppO₂ choisie : l’ordinateur alarme au-delà.</p>
+  <button class="go" id="btnGo">C’est parti</button>
+  <div class="disc">Outil pédagogique : il ne remplace ni une formation encadrée ni un ordinateur de plongée, et ne doit pas servir à planifier une plongée réelle.</div>
+</div></div>
+
+<div class="modal" id="debrief"><div class="card" id="debriefCard"></div></div>
+
+<script src="simudive-vr.js"></script>
+<script>
+(()=>{
+'use strict';
+const VR=window.SimudiveVR; // les plongeurs suivent les casques (simudive-vr.js)
+/* ================= Constantes physiques et algorithme ================= */
+const G=9.80665, PSURF=1.01325, PWV=0.0627;
+// Bühlmann ZH-L16C (azote) : demi-période (min), a, b
+const ZHL=[[5.0,1.1696,0.5578],[8.0,1.0,0.6514],[12.5,0.8618,0.7222],[18.5,0.7562,0.7825],[27.0,0.62,0.8126],
+[38.3,0.5043,0.8434],[54.3,0.441,0.8693],[77.0,0.4,0.891],[109,0.375,0.9092],[146,0.35,0.9222],[187,0.3295,0.9319],
+[239,0.3065,0.9403],[305,0.2835,0.9477],[390,0.261,0.9544],[498,0.248,0.9602],[635,0.2327,0.9653]];
+const KZ=ZHL.map(z=>Math.LN2/z[0]);
+// v0 : flottabilité (litres d'air/néoprène) en surface pour un plongeur de 75 kg ; ex : exposant de corpulence
+// Étanche calé sur un plongeur de 65 kg : 2 kg de lest en eau douce, 4 kg en mer (bloc 12 L) ; un plongeur moyen ~2 kg de plus
+const SUIT={'3':{v0:3.0,ex:0.67,comfort:25},'5':{v0:4.8,ex:0.67,comfort:21},'7':{v0:6.7,ex:0.67,comfort:17},'etanche':{v0:7.1,ex:1.5,comfort:8,dry:true}};
+const TANK={'10':-1.0,'12':-1.3,'15':-1.8}; // flottabilité du bloc vide (kg)
+const BCD_MAX=18; // litres
+const PUFF_IN=0.12, PUFF_OUT=0.18;  // litres (à la pression ambiante) par appui bref
+const INF_RATE=0.7, PURGE_RATE=1.4; // litres/s (pression ambiante) en appui maintenu
+const HOLD_MS=450;                  // au-delà : débit continu
+const PURGE_BOOST=2;                // la purge maintenue accélère jusqu'à ×3 (vidage rapide en surface)
+const EXHALE_L=1.2;                 // poumons vidés (litres) quand on purge près de la surface
+const DRAG_K=190, DRAG_C=30;        // traînée quadratique et linéaire du plongeur
+// Aide stab (touche G) : on « triche » pour rendre l'équilibre jouable. Dans une bande de ±ASSIST_KG autour
+// de l'équilibre, le plongeur compense en palmant/respirant : il ne dérive plus et se cale vite.
+const ASSIST_KG=0.6, ASSIST_DAMP=150, ASSIST_BREATH=0.4;
+
+/* ================= Définition des champs ================= */
+const ENV_A=[
+ ['nb','Plongeurs','select',[['2','2 (binôme)'],['1','1 (solo / démo)']],'2'],
+ ['profMax','Prof. max (m)','number',{min:3,max:60},20],
+ ['dureeMax','Durée max (min)','number',{min:10,max:90},40],
+ ['miPression','Mi-pression (bar)','number',{min:40,max:150,step:5},100],
+ ['reserve','Réserve (bar)','number',{min:30,max:100,step:5},50],
+ ['dtrMax','DTR max (min)','number',{min:1,max:60},10],
+];
+const ENV_B=[
+ ['tAir','T° air (°C)','number',{min:-5,max:40},22],
+ ['tEau','T° eau (°C)','number',{min:2,max:32},18],
+ ['vent','Vent (Beaufort)','select',[['0','0 · calme'],['2','2 · légère brise'],['4','4 · jolie brise'],['6','6 · vent frais'],['8','8 · coup de vent']],'2'],
+ ['houle','Houle (m)','select',[['0','0 · plate'],['0.5','0,5'],['1','1'],['1.5','1,5'],['2','2'],['3','3']],'0.5'],
+ ['ciel','Ciel','select',[['soleil','Soleil'],['nuageux','Nuageux'],['couvert','Couvert']],'soleil'],
+];
+const ENV_C=[
+ ['miseEau','Mise à l’eau','select',[['bateau','Bateau'],['ponton','Ponton'],['plage','Plage']],'bateau'],
+ ['eau','Eau','select',[['salee','Salée'],['douce','Douce']],'salee'],
+ ['courant','Courant','select',[['0','Nul'],['1','Faible'],['2','Moyen'],['3','Fort']],'0'],
+ ['fond','Fond du site (m)','number',{min:6,max:60},25],
+];
+const DIV_F=[
+ ['sexe','Sexe','select',[['H','Homme'],['F','Femme']]],
+ ['age','Âge','number',{min:12,max:85}],
+ ['poids','Poids (kg)','number',{min:35,max:150}],
+ ['niveau','Niveau','select',[['N1','N1 / Open Water'],['N2','N2 / Advanced'],['N3','N3 / Rescue'],['N4','N4 / Divemaster']]],
+ ['lest','Lest (kg)','number',{min:0,max:20,step:0.5}],
+ ['combi','Combinaison','select',[['3','Humide 3 mm'],['5','Humide 5 mm'],['7','Humide 7 mm'],['etanche','Étanche']]],
+ ['gaz','Gaz','select',[['21','Air (21 %)'],['28','Nitrox 28 %'],['32','Nitrox 32 %'],['36','Nitrox 36 %'],['40','Nitrox 40 %']]],
+ ['ppo2','ppO₂ max (bar)','select',[['1.4','1,4'],['1.5','1,5'],['1.6','1,6']]],
+ ['bloc','Bloc','select',[['10','10 L'],['12','12 L'],['15','15 L']]],
+ ['pression','Pression (bar)','number',{min:50,max:300,step:10}],
+ ['gf','Gradient Factor','select',[['85/85','85/85 (R0)'],['70/85','70/85'],['50/85','50/85'],['50/60','50/60 (R3)'],['30/85','30/85 (T0)']]],
+ ['fatigue','Fatigue (0–10)','number',{min:0,max:10}],
+ ['nbPlongees','Nb de plongées','number',{min:0,max:9999}],
+ ['derniere','Dernière plongée','date',{}],
+];
+const DIV_DEF=[
+ {sexe:'H',age:38,poids:80,niveau:'N2',lest:5.5,combi:'7',gaz:'21',ppo2:'1.4',bloc:'12',pression:200,gf:'85/85',fatigue:2,nbPlongees:60,derniere:'2026-09-20'},
+ {sexe:'F',age:29,poids:60,niveau:'N1',lest:4.5,combi:'7',gaz:'21',ppo2:'1.4',bloc:'12',pression:200,gf:'85/85',fatigue:3,nbPlongees:8,derniere:'2026-07-14'}];
+const VARS=[['fatigue','Fatigue'],['froid','Froid'],['conso','Conso gaz'],['essouf','Essoufflement'],['panique','Panique']];
+const SIGNS=[['ok','👌 Tout va bien'],['pb','✋ Ça ne va pas'],['froid','🥶 J’ai froid'],['res','✊ Réserve'],['air','🚫 Panne d’air'],['fin','🔚 Fin de plongée'],['up','👍 On remonte']];
+const NUMERIC=new Set(['profMax','dureeMax','miPression','reserve','dtrMax','tAir','tEau','vent','houle','courant','fond','nb','age','poids','lest','pression','fatigue','nbPlongees','bloc','gaz']);
+
+const $=s=>document.querySelector(s);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const fmt=s=>{s=Math.max(0,Math.floor(s));const m=Math.floor(s/60),r=s%60;return String(m).padStart(2,'0')+':'+String(r).padStart(2,'0');};
+const fr=(x,n=1)=>x.toFixed(n).replace('.',',');
+
+function fHTML(pfx,[k,label,type,opt]){
+  const id=pfx+k;let inp;
+  if(type==='select') inp=`<select id="${id}">${opt.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select>`;
+  else if(type==='date') inp=`<input type="date" id="${id}">`;
+  else inp=`<input type="number" id="${id}" min="${opt.min}" max="${opt.max}" step="${opt.step||1}">`;
+  return `<div class="f"><label for="${id}">${label}</label>${inp}<div class="hint" id="${id}_hint"></div></div>`;
+}
+function readGroup(pfx,defs,defaults){
+  const o={};
+  for(const [k,, ,,def] of defs){
+    const el=document.getElementById(pfx+k);let v=el.value;
+    if(NUMERIC.has(k)){v=parseFloat(v);if(isNaN(v))v=(defaults?defaults[k]:def);v=+v;}
+    o[k]=v;
+  }
+  return o;
+}
+
+/* ================= Construction de l’interface ================= */
+$('#gA').innerHTML=ENV_A.map(f=>fHTML('e_',f)).join('');
+$('#gB').innerHTML=ENV_B.map(f=>fHTML('e_',f)).join('');
+$('#gC').innerHTML=ENV_C.map(f=>fHTML('e_',f)).join('');
+
+for(let i=0;i<2;i++){
+  const n=i+1,col=$('#col'+n);
+  col.innerHTML=`
+  <h2><span class="dot" style="background:var(--p${n})"></span>Plongeur ${n}</h2>
+  <div class="sec" id="psec${n}"><h4>Paramètres du plongeur <button id="ptog${n}" style="display:none">voir</button></h4>
+    <div class="fields dfields">${DIV_F.map(f=>fHTML('d'+n+'_',f)).join('')}</div>
+    <div class="summary" id="psum${n}"></div></div>
+  <div class="ordi" id="ordi${n}" title="Clic : changer l’info en bas à droite">
+    <div class="row"><div class="big"><span class="v" data-k="depth">0.0</span><span class="u">m</span></div>
+      <div class="side"><span class="lbl">MAX</span><span class="v2" data-k="max">0.0</span></div></div>
+    <div class="bar"><i data-k="b1"></i></div>
+    <div class="row"><div class="big"><span class="v" data-k="dtime">0<small>00</small></span><span class="u">DTIME</span></div>
+      <div class="side"><span class="lbl" data-k="l2">NO<br>DECO</span><span class="v2" data-k="v2">--</span></div></div>
+    <div class="bar"><i data-k="b2"></i></div>
+    <div class="row"><div class="big"><span class="v" data-k="bar">200</span><span class="u">BAR</span></div>
+      <div class="side"><span class="lbl" data-k="l3">MAIN GF</span><span class="v2" data-k="v3">85/85</span></div></div>
+    <div class="msg" data-k="msg"></div>
+    <div class="foot"><span>ORDI P${n}</span><span data-k="mode">SURFACE</span></div>
+  </div>
+  <div class="sec"><h4>Variables pendant la plongée</h4>
+    ${VARS.map(([k,l])=>`<div class="var auto" data-v="${k}"><span class="vl">${l}</span><input type="range" min="0" max="100" step="1" value="0"><span class="vv">0 %</span><button class="ma auto" title="Manuel / Automatique">A</button></div>`).join('')}
+    <div class="varhelp">A : la simulation fait évoluer la valeur. M : vous la réglez au curseur.</div>
+  </div>`;
+  $('#signs'+n).innerHTML=`<div class="t">Signes plongeur ${n}</div>`+SIGNS.map(([k,l])=>`<button class="sbtn" data-d="${i}" data-s="${k}">${l}</button>`).join('');
+}
+
+/* ================= État ================= */
+const state={phase:'setup',paused:false,speed:1,t:0,mute:false,events:[],profile:[],profAcc:0,decoAcc:0,surfT:0,sep:false,sepT:0,sepMax:0,lastBeep:0};
+let env, divers=[];
+
+function setVal(id,v){const el=document.getElementById(id);if(el&&v!==undefined)el.value=v;}
+function loadParams(){
+  let saved=null;try{saved=JSON.parse(localStorage.getItem('simudive.params')||'null');}catch(e){}
+  for(const [k,, ,,def] of [...ENV_A,...ENV_B,...ENV_C]) setVal('e_'+k,saved&&saved.env&&saved.env[k]!==undefined?saved.env[k]:def);
+  for(let i=0;i<2;i++) for(const [k] of DIV_F){const s=saved&&saved['d'+(i+1)];setVal('d'+(i+1)+'_'+k,s&&s[k]!==undefined?s[k]:DIV_DEF[i][k]);}
+}
+function saveParams(){
+  try{localStorage.setItem('simudive.params',JSON.stringify({env:readEnvRaw(),d1:readGroup('d1_',DIV_F,DIV_DEF[0]),d2:readGroup('d2_',DIV_F,DIV_DEF[1])}));}catch(e){}
+}
+function readEnvRaw(){return Object.assign({},readGroup('e_',ENV_A),readGroup('e_',ENV_B),readGroup('e_',ENV_C));}
+function readEnv(){
+  const e=readEnvRaw();
+  e.rhoW=e.eau==='salee'?1.025:1.0;
+  e.barPerM=e.rhoW*G/100;
+  e.fond=clamp(e.fond,6,60);
+  return e;
+}
+const pamb=z=>PSURF+z*env.barPerM;
+
+/* ================= Modèle du plongeur ================= */
+function monthsSince(d){if(!d)return 0;const t=new Date(d).getTime();return isNaN(t)?0:Math.max(0,(Date.now()-t)/2.63e9);}
+function baseSAC(p){
+  let s=p.sexe==='H'?19:15;
+  s+={N1:4,N2:2,N3:1,N4:0}[p.niveau]||0;
+  if(p.age>55)s+=1;
+  s+=p.stress*0.4+p.fatigue*0.3;
+  if(p.nbPlongees<20)s+=2;
+  const m=monthsSince(p.derniere); if(m>12)s+=3; else if(m>6)s+=1.5;
+  return s;
+}
+const rhoBody=p=>p.sexe==='H'?1.01:0.995;
+function suitVol(p,P){const s=SUIT[p.combi]||SUIT['7'],v=s.v0*Math.pow(p.poids/75,s.ex);return s.dry? v*(0.5+0.5*PSURF/P) : v*PSURF/P;}
+const gasMass=(vol,bar)=>vol*bar*1.225/1000;
+function buoyancy(d,lungL){
+  const p=d.p,P=pamb(d.depth),r=env.rhoW;
+  const body=p.poids*(r/rhoBody(p)-1);
+  const suit=r*suitVol(p,P);
+  const bcd=r*Math.min(BCD_MAX,d.bcdN/P);
+  const tank=TANK[p.bloc]-gasMass(p.bloc,d.bar);
+  return body+suit+bcd+tank-1.0+r*lungL-p.lest;
+}
+// lest conseillé : équilibre en surface, stab vide, respiration normale, 50 bar dans le bloc
+function lestConseille(p){
+  const r=env.rhoW;
+  const l=p.poids*(r/rhoBody(p)-1)+r*suitVol(p,PSURF)+TANK[p.bloc]-gasMass(p.bloc,50)-1.0;
+  return Math.max(0,Math.round(l*2)/2);
+}
+// PMU (MOD) et PEA comme dans le cours Nitrox : 10 m par bar, arrondi par défaut au décimètre
+const pmuOf=(fO2,pp)=>Math.floor(((pp/fO2)-1)*100+1e-6)/10;
+const peaOf=(fO2,z)=>Math.floor((((1-fO2)/0.79)*(z/10+1)-1)*100+1e-6)/10;
+function readDiverParams(i){
+  const p=readGroup('d'+(i+1)+'_',DIV_F,DIV_DEF[i]);
+  p.bloc=String(p.bloc);p.gaz=+p.gaz;p.ppo2=+p.ppo2||1.4;p.lest=clamp(p.lest,0,30);p.poids=clamp(p.poids,30,200);
+  p.pression=clamp(p.pression,10,300);p.fatigue=clamp(p.fatigue,0,10);p.stress={N1:4,N2:2,N3:1,N4:1}[p.niveau]??2; // stress de base déduit du niveau (champ supprimé en V2)
+  return p;
+}
+function makeDiver(i){
+  const p=readDiverParams(i);
+  const fO2=p.gaz/100,pmu=pmuOf(fO2,p.ppo2);const [gl,gh]=(p.gf||'85/85').split('/').map(x=>+x/100);
+  const d={i,name:'P'+(i+1),col:i?'#4cc9f0':'#ff9f43',p,fO2,pmu,ppo2max:p.ppo2,exhale:0,fN2:1-fO2,gfL:gl,gfH:gh,vol:+p.bloc,bar:p.pression,
+    depth:0,v:0,bcdN:8*PSURF,T:ZHL.map(()=>(PSURF-PWV)*0.7902),bphase:Math.random()*6,bubAcc:0,kick:Math.random()*6,lung:0,
+    vars:{fatigue:p.fatigue*8,froid:0,conso:0,essouf:5,panique:p.stress*3},modes:{},
+    base:baseSAC(p),sac:15,ndl:99,stops:[],tts:0,inDeco:false,anchor:0,gfSurf:0,gfNowV:0,
+    maxDepth:0,dtime:0,dived:false,outOfAir:false,hist:[],histAcc:0,rate:0,errAcc:0,onBottom:false,
+    safety:{rem:180,done:false,warned:false,active:false},al:{},flash:null,field:0,sign:null,inflating:false,deflating:false,inT:0,outT:0,Bnet:0,
+    stats:{speedAlarms:0,maxRate:0,maxRateDepth:0,decoMiss:0,reserveDepth:null,outOfAir:false,bottom:0,errRem:false,gasL:0,pInt:0,maxOver:0,mod:false}};
+  // modes et valeurs manuelles issus de l’interface
+  document.querySelectorAll('#col'+(i+1)+' .var').forEach(row=>{
+    const k=row.dataset.v,auto=row.querySelector('.ma').classList.contains('auto');
+    d.modes[k]=auto?'A':'M';
+    if(!auto) d.vars[k]=+row.querySelector('input').value;
+  });
+  updateSac(d,true);
+  computeDeco(d);
+  return d;
+}
+
+/* ---------- Décompression ---------- */
+function loadT(T,z,minutes,fN2){const palv=(pamb(z)-PWV)*fN2;for(let k=0;k<16;k++)T[k]+=(palv-T[k])*(1-Math.exp(-KZ[k]*minutes));}
+function ceilD(T,gf){let m=0;for(let k=0;k<16;k++){const a=ZHL[k][1],b=ZHL[k][2];const tol=(T[k]-a*gf)/(gf/b-gf+1);if(tol>m)m=tol;}return (m-PSURF)/env.barPerM;}
+function gfAt(T,P){let m=-1;for(let k=0;k<16;k++){const a=ZHL[k][1],b=ZHL[k][2];const M=a+P/b;const g=(T[k]-P)/(M-P);if(g>m)m=g;}return m*100;}
+function computeDeco(d){
+  const P=pamb(d.depth),T=d.T,gl=d.gfL,gh=d.gfH;
+  d.gfSurf=Math.max(0,gfAt(T,PSURF));d.gfNowV=Math.max(0,gfAt(T,P));
+  const palv=(P-PWV)*d.fN2;let ndl=Infinity;
+  for(let k=0;k<16;k++){
+    const a=ZHL[k][1],b=ZHL[k][2];const plim=PSURF*(gh/b-gh+1)+a*gh;
+    if(T[k]>=plim){ndl=0;break;}
+    if(palv>plim){const t=-Math.log((palv-plim)/(palv-T[k]))/KZ[k];if(t<ndl)ndl=t;}
+  }
+  d.ndl=ndl;
+  if(ndl>0){d.stops=[];d.tts=d.depth/10;d.anchor=0;d.inDeco=false;return;}
+  d.inDeco=true;
+  const Tc=T.slice();
+  const first=Math.max(3,Math.ceil(ceilD(Tc,gl)/3-1e-9)*3);
+  d.anchor=Math.max(d.anchor,first);
+  const anchor=d.anchor;
+  const gfz=z=>z>=anchor?gl:gh+(gl-gh)*z/anchor;
+  let tts=0;
+  if(d.depth>first){const tt=(d.depth-first)/10;loadT(Tc,(d.depth+first)/2,tt,d.fN2);tts+=tt;}
+  const stops=[];let stop=first,guard=0;
+  while(stop>0&&guard++<40){
+    const next=stop-3,g=gfz(next);let tm=0;
+    while(ceilD(Tc,g)>next+1e-6&&tm<600){loadT(Tc,stop,1,d.fN2);tm++;}
+    if(tm>0)stops.push({z:stop,t:tm});
+    tts+=tm+0.3;loadT(Tc,Math.max(0,stop-1.5),0.3,d.fN2);stop=next;
+  }
+  d.stops=stops;d.tts=tts;
+}
+const speedLimit=z=>z>50?20:z>30?15:z>10?10:5;
+
+/* ---------- Variables ---------- */
+function updateSac(d,init){
+  const v=d.vars;
+  if(d.modes.conso!=='M'||init&&d.modes.conso!=='M'){
+    const sac=d.base*(1+v.fatigue/100*0.3+v.froid/100*0.35+v.essouf/100*0.9+v.panique/100*0.8);
+    v.conso=clamp((sac-10)/0.4,0,100);
+  }
+  d.sac=10+v.conso*0.4;
+}
+function updateVars(d,h){
+  const v=d.vars,m=d.modes,p=d.p,mins=h/60,cur=env.courant;
+  const comfort=(SUIT[p.combi]||SUIT['7']).comfort,def=Math.max(0,comfort-env.tEau);
+  if(m.froid==='A'){let r=def>0?def*0.7+0.3:-0.8;if(d.depth<1&&def>0)r*=0.6;v.froid=clamp(v.froid+r*mins,0,100);}
+  if(m.fatigue==='A'){let r=0.35+cur*0.9+(p.age>50?0.25:0)+(p.niveau==='N1'?0.2:0)+v.froid*0.008+v.essouf*0.015;
+    if(d.depth<0.5&&state.phase==='dive')r+=env.houle*0.6;v.fatigue=clamp(v.fatigue+r*mins,0,100);}
+  if(m.essouf==='A'){const tgt=clamp(cur*12+v.fatigue*0.25+v.panique*0.55+d.depth*0.3+(d.outOfAir?60:0),0,100);
+    v.essouf+=(tgt-v.essouf)*(1-Math.exp(-h/40));}
+  if(m.panique==='A'){
+    const base=p.stress*3;let inc=0;
+    if(d.bar<=env.reserve&&d.depth>1)inc+=0.25;
+    if(d.outOfAir)inc+=3;
+    if(d.al.vitesse&&d.al.vitesse.on)inc+=0.4;
+    if(state.sep)inc+=0.15;
+    if(v.essouf>70)inc+=0.2;
+    if(v.froid>70)inc+=0.05;
+    if(inc>0)v.panique=clamp(v.panique+inc*h,0,100);
+    else v.panique+=(base-v.panique)*(1-Math.exp(-h/60));
+  }
+  updateSac(d);
+}
+
+/* ---------- Pas de physique ---------- */
+function physicsStep(d,h){
+  let P=pamb(d.depth);
+  const now=performance.now(),hr=h/state.speed; // débit du gilet en temps réel, indépendant de l'accélération
+  if(d.inflating&&d.bar<=1)airSound(d,'in',false);
+  if(d.inflating&&now-d.inT>HOLD_MS&&d.bar>1){const amb=INF_RATE*hr;d.bcdN+=amb*P;d.bar-=amb*P/d.vol;}
+  if(d.deflating&&now-d.outT>HOLD_MS){const boost=1+Math.min(PURGE_BOOST,(now-d.outT-HOLD_MS)/800);d.bcdN=Math.max(0,d.bcdN-PURGE_RATE*boost*hr*P);}
+  // près de la surface, on purge en vidant ses poumons pour s'immerger
+  const exT=(d.deflating&&d.depth<3&&!d.outOfAir)?EXHALE_L:0;d.exhale+=(exT-d.exhale)*(1-Math.exp(-h/(exT?0.8:1.5)));
+  d.bcdN=Math.min(d.bcdN,BCD_MAX*P);
+  // respiration
+  const rate=12+d.vars.essouf*0.16+d.vars.panique*0.08;
+  const prevS=Math.sin(d.bphase);d.bphase+=h*rate/60*2*Math.PI;const s=Math.sin(d.bphase);
+  d.lung=d.outOfAir?-0.4:(0.5+d.vars.essouf*0.006)*s-d.exhale;
+  if(!d.outOfAir&&s<prevS&&d.depth>0.3){d.bubAcc+=h*rate/60*14;while(d.bubAcc>=1){d.bubAcc--;spawnBubble(d);}}
+  // consommation
+  if(!d.outOfAir&&d.depth>0.5){
+    const L=d.sac/60*P*h;d.bar-=L/d.vol;d.stats.gasL+=L;d.stats.pInt+=P*h/60;
+    if(d.bar<=0){d.bar=0;d.outOfAir=true;d.stats.outOfAir=true;}
+  }
+  // dynamique verticale (profondeur positive vers le bas)
+  const B=buoyancy(d,d.lung);d.Bnet=B-env.rhoW*(d.lung+d.exhale);
+  const M=(d.p.poids+30)*1.25, k=DRAG_K*env.rhoW, c=DRAG_C*env.rhoW;
+  let Bf=B,cf=c;
+  if(!document.body.classList.contains('noaid')&&d.depth>0.5&&d.exhale<0.1){
+    const osc=env.rhoW*(d.lung+d.exhale),bn=d.Bnet;
+    Bf=Math.sign(bn)*Math.max(0,Math.abs(bn)-ASSIST_KG)+osc*ASSIST_BREATH;
+    if(Math.abs(bn)<ASSIST_KG)cf+=ASSIST_DAMP*(1-Math.abs(bn)/ASSIST_KG);
+  }
+  const a=(-Bf*G-cf*d.v-k*d.v*Math.abs(d.v))/M;
+  d.v+=a*h;d.depth+=d.v*h;
+  if(d.depth<0){d.depth=0;if(d.v<0)d.v=0;}
+  if(d.depth>env.fond){d.depth=env.fond;if(d.v>0)d.v=0;
+    if(!d.onBottom&&state.phase==='dive'){d.onBottom=true;d.stats.bottom++;logEvent(d,'Contact avec le fond ('+env.fond+' m)','yel');}}
+  else if(d.depth<env.fond-0.5)d.onBottom=false;
+  P=pamb(d.depth);
+  // tissus
+  const palv=(P-PWV)*d.fN2;
+  for(let k2=0;k2<16;k2++)d.T[k2]+=(palv-d.T[k2])*(1-Math.exp(-KZ[k2]*h/60));
+  if(d.depth>1.2){d.dived=true;d.dtime+=h;}
+  if(d.depth>d.maxDepth)d.maxDepth=d.depth;
+  if(d.depth>env.profMax)d.stats.maxOver=Math.max(d.stats.maxOver,d.depth);
+  // vitesse de remontée (moyenne glissante ~2 s)
+  d.histAcc+=h;
+  if(d.histAcc>=0.25){d.histAcc=0;d.hist.push({t:state.t,z:d.depth});while(d.hist.length&&state.t-d.hist[0].t>2.5)d.hist.shift();
+    const f=d.hist[0];d.rate=(state.t-f.t>1)?(f.z-d.depth)/(state.t-f.t)*60:0;}
+  const lim=speedLimit(d.depth);
+  if(d.rate>d.stats.maxRate&&d.dived&&d.depth>1){d.stats.maxRate=d.rate;d.stats.maxRateDepth=d.depth;}
+  if(d.rate>1.2*lim){d.errAcc+=Math.max(0,-d.v*h);if(d.errAcc>20&&!d.stats.errRem){d.stats.errRem=true;logEvent(d,'Remontée rapide sur plus de 20 m : un ordinateur réel se bloquerait 48 h','red');}}
+  else if(d.rate<=lim)d.errAcc=0;
+  // palier de sécurité
+  safetyStop(d,h);
+  if(d.al.palier&&d.al.palier.on)d.stats.decoMiss+=h;
+  updateVars(d,h);
+}
+function safetyStop(d,h){
+  const sf=d.safety;sf.active=false;
+  if(d.maxDepth>10&&!d.inDeco&&!sf.done&&d.depth<=6.5){
+    if(d.depth>=2.5){sf.active=true;sf.rem-=h;if(sf.rem<=0){sf.done=true;logEvent(d,'Palier de sécurité de 3 min effectué','ok');}}
+  }
+  if(d.dived&&d.depth<0.3&&d.maxDepth>10&&!sf.done&&!sf.warned&&!d.inDeco){sf.warned=true;logEvent(d,'Arrivée en surface sans palier de sécurité','yel');}
+}
+
+/* ---------- Alarmes ---------- */
+function alarm(d,key,cond,o){
+  const a=d.al[key]||(d.al[key]={on:false,latched:false});
+  if(cond&&!a.on){
+    a.on=true;
+    if(o.persist===false){if(a.latched)return;a.latched=true;d.flash={text:o.text,cls:o.cls||'yel',until:performance.now()+5000};beep(d,o.cls==='red'?3:2);}
+    logEvent(d,o.log||o.text,o.cls||'red');
+    if(o.on)o.on();
+  } else if(!cond&&a.on)a.on=false;
+}
+function evalAlarms(d){
+  const lim=speedLimit(d.depth),s=d.stops[0],ppO2=d.fO2*pamb(d.depth);
+  alarm(d,'vitesse',d.dived&&d.depth>0.3&&d.rate>lim,{text:'RALENTIR !',log:`Remontée trop rapide : ${fr(d.rate)} m/min à ${fr(d.depth)} m (max ${lim})`,on:()=>d.stats.speedAlarms++});
+  alarm(d,'air',d.outOfAir,{text:'PANNE D’AIR !',log:'Panne d’air : bloc vide'});
+  alarm(d,'palier',d.dived&&d.inDeco&&s&&d.depth<s.z-0.3,{text:'PALIER DÉCO !',log:`Palier de décompression non respecté (palier à ${s?s.z:''} m)`});
+  alarm(d,'mod',d.depth>d.pmu,{text:'PROF. LIMITE !',log:`PMU ${fr(d.pmu)} m dépassée à ${fr(d.depth)} m (ppO2 ${fr(ppO2,2)} bar, max ${fr(d.ppo2max)})`,on:()=>d.stats.mod=true});
+  alarm(d,'profmax',d.depth>=env.profMax,{text:'PROF. MAX ATTEINTE',persist:false,log:`Profondeur max prévue atteinte (${env.profMax} m)`});
+  alarm(d,'mip',d.dived&&d.bar<=env.miPression,{text:'MI-PRESSION',persist:false,log:`Mi-pression atteinte à ${fr(d.depth)} m`});
+  alarm(d,'res',d.dived&&d.bar<=env.reserve,{text:'RÉSERVE BLOC',persist:false,cls:'red',log:`Réserve atteinte (${Math.round(d.bar)} bar) à ${fr(d.depth)} m`,on:()=>{if(d.depth>1)d.stats.reserveDepth=d.depth;}});
+  alarm(d,'demi',d.dtime>=env.dureeMax*30,{text:'DEMI-TOUR',persist:false,log:'Mi-temps de la durée prévue : demi-tour'});
+  alarm(d,'duree',d.dtime>=env.dureeMax*60,{text:'DURÉE ATTEINTE',persist:false,log:`Durée max prévue atteinte (${env.dureeMax} min)`});
+  alarm(d,'deco',d.inDeco,{text:'DÉBUT DÉCO',persist:false,log:'Début d’obligation de décompression'});
+  alarm(d,'nd2',!d.inDeco&&d.ndl<=2&&d.dived&&d.depth>3,{text:'NO DECO 2 MIN',persist:false,log:'Plus que 2 min sans palier obligatoire'});
+  alarm(d,'dtr',d.dived&&d.tts>env.dtrMax,{text:'DTR > MAX',persist:false,log:`Durée totale de remontée ${Math.ceil(d.tts)} min > DTR max (${env.dtrMax} min)`});
+}
+const PERSIST=[['vitesse','red'],['air','red'],['palier','red'],['mod','red']];
+function currentMsg(d,now){
+  for(const [k,c] of PERSIST)if(d.al[k]&&d.al[k].on)return {text:{vitesse:'RALENTIR !',air:'PANNE D’AIR !',palier:'PALIER DÉCO !',mod:'PROF. LIMITE !'}[k],cls:c,blink:c==='red'};
+  if(d.flash&&d.flash.until>now)return d.flash;
+  return null;
+}
+
+/* ---------- Journal ---------- */
+function logEvent(d,text,cls){
+  state.events.push({t:state.t,who:d?d.name:'',text,cls:cls||'',depth:d?d.depth:null,di:d?d.i:-1});
+  renderJournal();
+}
+function renderJournal(){
+  $('#journal').innerHTML=state.events.slice(-6).map(e=>`<div class="${e.cls}"><span class="t">${fmt(e.t)}</span> ${e.who?`<b style="color:${e.di?'var(--p2)':'var(--p1)'}">${e.who}</b> · `:''}${e.text}</div>`).join('');
+}
+
+/* ---------- Son ---------- */
+let actx=null;
+function initAudio(){if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(actx&&actx.state==='suspended')actx.resume();}
+/* bruit du gilet : souffle au gonflage, bulles à la purge, P1 à gauche, P2 à droite */
+let noiseBuf=null;const airNodes={};
+function airSound(d,a,on){
+  const key=d.i+a;
+  if(on){
+    if(state.mute||!actx||airNodes[key])return;
+    if(a==='in'&&d.bar<=1)return;
+    if(!noiseBuf){noiseBuf=actx.createBuffer(1,actx.sampleRate,actx.sampleRate);const c=noiseBuf.getChannelData(0);for(let j=0;j<c.length;j++)c[j]=Math.random()*2-1;}
+    const t0=actx.currentTime,src=actx.createBufferSource();src.buffer=noiseBuf;src.loop=true;
+    const f=actx.createBiquadFilter(),g=actx.createGain(),out=actx.createGain();
+    if(a==='in'){f.type='bandpass';f.frequency.value=2600;f.Q.value=0.7;}else{f.type='lowpass';f.frequency.value=650;}
+    g.gain.value=1;out.gain.setValueAtTime(0.0001,t0);out.gain.exponentialRampToValueAtTime(a==='in'?0.09:0.16,t0+0.03);
+    let lfo=null;
+    if(a==='out'){lfo=actx.createOscillator();const lg=actx.createGain();lfo.frequency.value=14;lg.gain.value=0.9;lfo.connect(lg).connect(g.gain);lfo.start(t0);}
+    let node=src.connect(f).connect(g).connect(out);
+    if(actx.createStereoPanner){const pn=actx.createStereoPanner();pn.pan.value=d.i?0.6:-0.6;node=node.connect(pn);}
+    node.connect(actx.destination);src.start(t0);
+    airNodes[key]={src,out,lfo,t0};
+  }else{
+    const n=airNodes[key];if(!n)return;delete airNodes[key];
+    const t=Math.max(actx.currentTime,n.t0+0.12);
+    n.out.gain.setValueAtTime(n.out.gain.value||0.05,t);n.out.gain.exponentialRampToValueAtTime(0.0001,t+0.08);
+    n.src.stop(t+0.1);if(n.lfo)n.lfo.stop(t+0.1);
+  }
+}
+function stopAllAir(){for(const k of Object.keys(airNodes)){const d=divers[+k[0]];if(d)airSound(d,k.slice(1),false);}}
+function beep(d,n=1){
+  if(state.mute||!actx)return;
+  const f=d&&d.i?2300:1750;
+  for(let j=0;j<n;j++){
+    const o=actx.createOscillator(),g=actx.createGain(),t0=actx.currentTime+j*0.14;
+    o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.05,t0+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+0.09);
+    o.connect(g).connect(actx.destination);o.start(t0);o.stop(t0+0.1);
+  }
+}
+
+/* ================= Scène ================= */
+const cv=$('#cv'),ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1,scen=null;
+const bubbles=[];
+function rng(seed){return()=>(seed=(seed*16807)%2147483647)/2147483647;}
+function resize(){
+  const r=$('#scene').getBoundingClientRect();DPR=window.devicePixelRatio||1;
+  W=r.width;H=r.height;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
+  const R=rng(42);
+  scen={rocks:[],algae:[],fish:[],parts:[]};
+  for(let i=0;i<9;i++)scen.rocks.push({x:R()*W,w:30+R()*80,h:10+R()*28,c:R()});
+  for(let i=0;i<22;i++)scen.algae.push({x:R()*W,h:20+R()*55,ph:R()*6,c:R()});
+  for(let i=0;i<7;i++)scen.fish.push({x:R()*W,z:0.25+R()*0.6,dir:R()<.5?-1:1,sp:12+R()*25,s:0.6+R()*0.8,ph:R()*6});
+  for(let i=0;i<120;i++)scen.parts.push({x:R(),y:R(),z:R()});
+}
+window.addEventListener('resize',resize);
+
+function spawnBubble(d){
+  if(bubbles.length>500)return;
+  const x=diverX(d.i)+(d.i===1&&activeDivers().length>1?-1:1)*22*sceneScale();
+  bubbles.push({x:x+(Math.random()-.5)*6,z:d.depth,P0:pamb(d.depth),r0:1.2+Math.random()*2.2,ph:Math.random()*6});
+}
+function sceneScale(){return clamp(H/720,0.75,1.3);}
+function geo(){const skyH=Math.max(46,H*0.11),floorY=H-92;return {skyH,floorY,sc:(floorY-skyH)/env.fond};}
+function diverX(i){const n=activeDivers().length;if(n===1)return W*0.47;
+  // écart horizontal réel entre les casques, à la même échelle que la profondeur
+  const dist=VR.distance(),half=dist?clamp(dist.flat*geo().sc/2,W*0.06,W*0.3):W*0.095;return W*0.485+(i===0?-half:half);}
+function waveY(x,t,skyH){const A=1.5+env.houle*6,c=env.vent*0.35;return skyH+A*Math.sin(x*0.018+t*1.3)+A*0.4*Math.sin(x*0.051-t*2.1)+c*Math.sin(x*0.17+t*5);}
+function hex(h){h=h.replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
+function mix(a,b,f){const A=hex(a),B=hex(b);return `rgb(${A.map((v,i)=>Math.round(v+(B[i]-v)*f)).join(',')})`;}
+function rrect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+
+function render(now){
+  const t=now/1000;ctx.setTransform(DPR,0,0,DPR,0,0);
+  const {skyH,floorY,sc}=geo(),yz=z=>skyH+z*sc;
+  const ciel=env.ciel,deepF=Math.min(1,env.fond/45);
+  // ciel
+  const skyC=ciel==='soleil'?['#79b8ec','#d8eefc']:ciel==='nuageux'?['#9db7cc','#e1e9f0']:['#6f7d8a','#a9b3bc'];
+  let g=ctx.createLinearGradient(0,0,0,skyH);g.addColorStop(0,skyC[0]);g.addColorStop(1,skyC[1]);ctx.fillStyle=g;ctx.fillRect(0,0,W,skyH+20);
+  if(ciel==='soleil'){ctx.fillStyle='rgba(255,236,150,.95)';ctx.beginPath();ctx.arc(W*0.14,skyH*0.42,skyH*0.22,0,7);ctx.fill();}
+  const nC=ciel==='soleil'?2:ciel==='nuageux'?5:9;
+  for(let i=0;i<nC;i++){const cx=((i*W/nC*1.3+t*(4+env.vent*3))%(W+200))-100,cy=skyH*(0.25+0.18*(i%3));
+    ctx.fillStyle=ciel==='couvert'?'rgba(150,160,170,.9)':'rgba(255,255,255,.85)';
+    ctx.beginPath();ctx.ellipse(cx,cy,46,11,0,0,7);ctx.ellipse(cx+26,cy-6,30,10,0,0,7);ctx.ellipse(cx-24,cy-3,26,8,0,0,7);ctx.fill();}
+  // eau
+  const top=ciel==='couvert'?'#2a6f92':'#2a91c6';
+  g=ctx.createLinearGradient(0,skyH,0,floorY);g.addColorStop(0,top);g.addColorStop(0.35,mix(top,'#0b3550',0.6+deepF*0.2));g.addColorStop(1,mix('#0b3550','#020a13',deepF));
+  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(0,H);for(let x=0;x<=W;x+=8)ctx.lineTo(x,waveY(x,t,skyH));ctx.lineTo(W,H);ctx.closePath();ctx.fill();
+  // rayons
+  if(ciel!=='couvert'){ctx.save();ctx.globalCompositeOperation='lighter';
+    for(let i=0;i<6;i++){const x0=W*(0.1+i*0.16)+Math.sin(t*0.3+i)*20;const a=ciel==='soleil'?0.05:0.025;
+      const gr=ctx.createLinearGradient(0,skyH,0,skyH+(floorY-skyH)*0.7);gr.addColorStop(0,`rgba(180,230,255,${a})`);gr.addColorStop(1,'rgba(180,230,255,0)');
+      ctx.fillStyle=gr;ctx.beginPath();ctx.moveTo(x0,skyH);ctx.lineTo(x0+40,skyH);ctx.lineTo(x0+140,skyH+(floorY-skyH)*0.7);ctx.lineTo(x0+60,skyH+(floorY-skyH)*0.7);ctx.fill();}
+    ctx.restore();}
+  // fond
+  const sand=mix('#c9ae7c','#0a1a22',0.35+deepF*0.45);
+  ctx.fillStyle=sand;ctx.beginPath();ctx.moveTo(0,H);for(let x=0;x<=W;x+=10)ctx.lineTo(x,floorY+Math.sin(x*0.03)*3+Math.sin(x*0.011)*4);ctx.lineTo(W,H);ctx.fill();
+  for(const r of scen.rocks){ctx.fillStyle=mix('#4b5560','#0a141c',0.3+deepF*0.4+r.c*0.15);ctx.beginPath();ctx.ellipse(r.x,floorY+4,r.w/2,r.h,0,Math.PI,0);ctx.fill();}
+  ctx.lineCap='round';
+  for(const a of scen.algae){ctx.strokeStyle=mix('#2f8f4e','#0a1a14',0.35+deepF*0.4+a.c*0.2);ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(a.x,floorY+2);
+    const sw=Math.sin(t*0.9+a.ph)*6+env.courant*4;ctx.quadraticCurveTo(a.x+sw,floorY-a.h*0.5,a.x+sw*1.6,floorY-a.h);ctx.stroke();}
+  // mise à l'eau : plage / ponton
+  if(env.miseEau==='plage'){ctx.fillStyle=mix('#d9c08c','#0a1a22',0.15);ctx.beginPath();ctx.moveTo(0,skyH-16);ctx.lineTo(W*0.06,skyH-4);ctx.lineTo(W*0.24,floorY+4);ctx.lineTo(0,floorY+4);ctx.fill();}
+  if(env.miseEau==='ponton'){ctx.fillStyle='#4a3826';for(let x=16;x<W*0.24;x+=46)ctx.fillRect(x,skyH-8,7,floorY-skyH+8);}
+  // zone palier de sécurité + prof max
+  ctx.fillStyle='rgba(61,220,132,.07)';ctx.fillRect(0,yz(3),W-44,yz(6)-yz(3));
+  ctx.font='600 10px Inter';ctx.fillStyle='rgba(143,240,184,.75)';ctx.textAlign='right';ctx.fillText('zone palier 3–6 m',W-50,yz(6)-4);
+  if(env.profMax<env.fond){ctx.strokeStyle='rgba(239,71,111,.7)';ctx.setLineDash([8,6]);ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,yz(env.profMax));ctx.lineTo(W-44,yz(env.profMax));ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='rgba(255,143,163,.9)';ctx.fillText('prof. max prévue '+env.profMax+' m',W-50,yz(env.profMax)-4);}
+  for(const d of activeDivers()){if(d.inDeco&&d.stops[0]){ctx.strokeStyle=d.col;ctx.globalAlpha=.8;ctx.setLineDash([4,5]);ctx.beginPath();ctx.moveTo(0,yz(d.stops[0].z));ctx.lineTo(W-44,yz(d.stops[0].z));ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+    ctx.fillStyle=d.col;ctx.textAlign='left';ctx.fillText(`palier ${d.name} ${d.stops[0].z} m`,64,yz(d.stops[0].z)-4);}}
+  // particules (courant)
+  const cs=[3,15,35,70][env.courant]||3;
+  ctx.fillStyle='rgba(220,240,255,.35)';
+  for(const p of scen.parts){p.x+=(cs*(0.5+p.z)/W)*rdtGlobal;p.y-=0.002*rdtGlobal;if(p.x>1)p.x-=1;if(p.y<0)p.y+=1;
+    ctx.fillRect(p.x*W,skyH+8+p.y*(floorY-skyH-10),1+p.z*1.4,1+p.z*1.4);}
+  // poissons
+  for(const f of scen.fish){f.x+=f.dir*f.sp*rdtGlobal+cs*0.3*rdtGlobal;if(f.x>W+40)f.x=-40;if(f.x<-40)f.x=W+40;
+    const fy=skyH+(floorY-skyH)*f.z+Math.sin(t+f.ph)*6;ctx.save();ctx.translate(f.x,fy);ctx.scale(f.dir*f.s,f.s);
+    ctx.fillStyle=mix('#d9e6ee','#1c3340',f.z*0.8);ctx.beginPath();ctx.ellipse(0,0,10,4,0,0,7);ctx.fill();ctx.beginPath();ctx.moveTo(-8,0);ctx.lineTo(-15,-5);ctx.lineTo(-15,5);ctx.fill();ctx.restore();}
+  // bulles
+  ctx.strokeStyle='rgba(230,248,255,.75)';ctx.lineWidth=1;
+  for(const b of bubbles){const r=b.r0*Math.cbrt(b.P0/pamb(Math.max(0,b.z)));const by=yz(b.z);ctx.beginPath();ctx.arc(b.x+Math.sin(b.ph)*2,by,r,0,7);ctx.stroke();}
+  // plongeurs
+  const S=sceneScale(),ds=activeDivers();
+  const pos=ds.map(d=>{const x=diverX(d.i)+Math.sin(t*0.4+d.i*2)*5;let y=yz(d.depth);const wy=waveY(x,t,skyH)+5;if(d.depth<1)y=wy+(y+5-wy)*d.depth;return {d,x,y:Math.max(y,wy-2)};});
+  if(ds.length===2&&state.phase!=='setup'){const [a,b]=pos,dist=VR.distance();
+    if(dist){const c=VR.distanceColor(dist.total);ctx.strokeStyle=c;ctx.setLineDash([3,5]);ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle=c;ctx.font='700 13px Inter';ctx.textAlign='center';ctx.fillText((dist.total>VR.FAR?'Binôme séparé : ':'')+fr(dist.total)+' m',(a.x+b.x)/2,(a.y+b.y)/2-8);}}
+  for(const o of pos)drawDiver(o.d,o.x,o.y,S,t);
+  // surface : écume + bateau / ponton
+  ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=1.5;ctx.beginPath();for(let x=0;x<=W;x+=8){const y=waveY(x,t,skyH);x?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.stroke();
+  if(env.miseEau==='bateau')drawBoat(W*0.8,waveY(W*0.8,t,skyH),S);
+  if(env.miseEau==='ponton'){ctx.fillStyle='#7a5a3a';ctx.fillRect(0,skyH-12,W*0.24,8);ctx.fillStyle='#5e452c';ctx.fillRect(0,skyH-4,W*0.24,3);}
+  // échelle de profondeur
+  ctx.fillStyle='rgba(2,10,18,.55)';ctx.fillRect(W-44,skyH,44,floorY-skyH);
+  ctx.strokeStyle='rgba(255,255,255,.5)';ctx.fillStyle='rgba(230,240,250,.85)';ctx.font='600 10px Inter';ctx.textAlign='right';ctx.lineWidth=1;
+  const step=env.fond<=20?2:env.fond<=40?5:10;
+  for(let z=0;z<=env.fond+0.01;z+=step){const y=yz(z);ctx.beginPath();ctx.moveTo(W-44,y);ctx.lineTo(W-36,y);ctx.stroke();ctx.fillText(z+' m',W-4,y+3.5);}
+  ctx.textAlign='center';ctx.fillText('fond',W-22,floorY+14);
+  for(const o of pos){const y=yz(o.d.depth);ctx.fillStyle=o.d.col;ctx.beginPath();ctx.moveTo(W-44,y);ctx.lineTo(W-52,y-5);ctx.lineTo(W-52,y+5);ctx.fill();}
+  // textes d'état
+  ctx.textAlign='center';
+  if(state.phase==='setup'){ctx.fillStyle='rgba(2,10,18,.55)';rrect(W/2-230,yz(env.fond*0.45)-26,460,52,10);ctx.fill();ctx.fillStyle='#e7eef5';ctx.font='600 14px Inter';
+    ctx.fillText('Réglez la plongée et les plongeurs, puis cliquez sur « Mise à l’eau »',W/2,yz(env.fond*0.45)-4);ctx.font='12px Inter';ctx.fillStyle='#9fb6c9';ctx.fillText('Lest conseillé affiché sous le champ Lest de chaque plongeur',W/2,yz(env.fond*0.45)+15);}
+  if(state.paused&&state.phase==='dive'){ctx.fillStyle='rgba(255,255,255,.9)';ctx.font='700 46px "Barlow Condensed", "Arial Narrow", sans-serif';ctx.fillText('PAUSE',W/2,H*0.42);}
+}
+let rdtGlobal=0.016;
+
+function drawDiver(d,x,y,S,t){
+  const bcdL=Math.min(BCD_MAX,d.bcdN/pamb(d.depth)),inf=bcdL/BCD_MAX;
+  const panic=d.vars.panique>60?Math.sin(t*25)*1.5:0;
+  ctx.save();ctx.translate(x+panic,y);ctx.scale(S,S);
+  if(d.i===1&&activeDivers().length>1)ctx.scale(-1,1);
+  ctx.rotate(clamp(d.v*0.9,-0.45,0.45)*(d.i===1&&activeDivers().length>1?-1:1));
+  const k=Math.sin(d.kick)*0.4;
+  ctx.lineCap='round';ctx.strokeStyle='#15181d';ctx.lineWidth=7;
+  ctx.beginPath();ctx.moveTo(-14,1);ctx.lineTo(-34,1+k*9);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-14,3);ctx.lineTo(-34,3-k*9);ctx.stroke();
+  ctx.fillStyle='#22262c';
+  for(const s of [1,-1]){const fy=(s>0?1:3)+s*k*9;ctx.beginPath();ctx.moveTo(-33,fy-3);ctx.lineTo(-56,fy-8+s*k*6);ctx.lineTo(-56,fy+7+s*k*6);ctx.closePath();ctx.fill();}
+  // gilet (aile autour du bloc)
+  ctx.fillStyle=d.col;ctx.globalAlpha=.9;ctx.beginPath();ctx.ellipse(0,-8,17+inf*3,3.5+inf*8,0,0,7);ctx.fill();ctx.globalAlpha=1;
+  // bloc
+  ctx.fillStyle='#a4adb6';rrect(-15,-15,29,8,4);ctx.fill();ctx.fillStyle='#6b737b';ctx.fillRect(14,-13,4,4);
+  // torse
+  ctx.fillStyle='#1b1f26';rrect(-17,-6,36,13,6);ctx.fill();
+  ctx.fillStyle=d.col;ctx.fillRect(-14,-1,29,2.5);
+  // bras
+  ctx.strokeStyle='#1b1f26';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(12,3);ctx.lineTo(21,11);ctx.stroke();
+  // tête
+  ctx.fillStyle='#1b1f26';ctx.beginPath();ctx.arc(24,-1,6.5,0,7);ctx.fill();
+  ctx.fillStyle='rgba(160,230,255,.9)';rrect(25,0,6.5,5,2);ctx.fill();
+  ctx.fillStyle='#444';ctx.beginPath();ctx.arc(29,6,2.2,0,7);ctx.fill();
+  ctx.restore();
+  // étiquette
+  ctx.font='700 11px Inter';ctx.textAlign='center';
+  const lab=d.name+(d.outOfAir?' · PANNE D’AIR':'');const tw=ctx.measureText(lab).width+10;
+  ctx.fillStyle=d.col;rrect(x-tw/2,y-34*S-14,tw,15,7);ctx.fill();ctx.fillStyle='#08131e';ctx.fillText(lab,x,y-34*S-3);
+  // signe
+  if(d.sign&&d.sign.until>performance.now()){
+    ctx.font='600 13px Inter';const w=ctx.measureText(d.sign.text).width+18;const by=y-34*S-46;
+    ctx.fillStyle='rgba(255,255,255,.95)';rrect(x-w/2,by,w,26,13);ctx.fill();
+    ctx.beginPath();ctx.moveTo(x-5,by+26);ctx.lineTo(x,by+33);ctx.lineTo(x+5,by+26);ctx.fill();
+    ctx.fillStyle='#08131e';ctx.fillText(d.sign.text,x,by+17.5);
+  }
+}
+function drawBoat(x,y,S){
+  ctx.save();ctx.translate(x,y);ctx.scale(S,S);
+  ctx.strokeStyle='#cfd6dc';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-60,4);ctx.lineTo(-60,36);ctx.moveTo(-52,4);ctx.lineTo(-52,36);for(let j=10;j<36;j+=7){ctx.moveTo(-60,j);ctx.lineTo(-52,j);}ctx.stroke();
+  ctx.fillStyle='#f4f6f8';ctx.beginPath();ctx.moveTo(-82,-14);ctx.lineTo(86,-14);ctx.lineTo(70,12);ctx.lineTo(-70,12);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#1e5b8c';ctx.fillRect(-78,-6,158,4);
+  ctx.fillStyle='#e8ecef';rrect(-30,-36,60,23,4);ctx.fill();ctx.fillStyle='#7fb3d5';ctx.fillRect(-24,-31,18,9);ctx.fillRect(2,-31,18,9);
+  ctx.fillStyle='#e3242b';ctx.fillRect(40,-30,2,16);ctx.beginPath();ctx.moveTo(42,-30);ctx.lineTo(58,-26);ctx.lineTo(42,-22);ctx.fill();
+  ctx.restore();
+}
+
+/* ================= Boucle de simulation ================= */
+const activeDivers=()=>divers.filter(d=>d.i<env.nb);
+function simulate(simDt){
+  const steps=Math.max(1,Math.ceil(simDt/0.02)),h=simDt/steps,ds=activeDivers();
+  for(let s=0;s<steps;s++){
+    for(const d of ds){VR.step(d,h);d.kick+=h*(1.6+d.vars.essouf*0.03);}
+    state.t=VR.time();
+    // séparation : vraie distance entre les deux casques
+    const dist=ds.length===2&&ds[0].dived&&ds[1].dived?VR.distance():null;
+    if(dist){
+      const gap=dist.total;
+      if(gap>VR.FAR){if(!state.sep){state.sep=true;logEvent(null,`Binôme séparé (plus de ${VR.FAR} m)`,'red');}state.sepT+=h;state.sepMax=Math.max(state.sepMax,gap);}
+      else if(state.sep&&gap<VR.FAR-2){state.sep=false;logEvent(null,'Binôme reformé','ok');}
+    }
+    state.decoAcc+=h;if(state.decoAcc>=1){state.decoAcc=0;for(const d of ds)computeDeco(d);}
+    state.profAcc+=h;if(state.profAcc>=2){state.profAcc=0;state.profile.push({t:state.t,z:ds.map(d=>d.depth)});}
+  }
+  for(const d of ds)evalAlarms(d);
+  // bulles (temps simulé)
+  for(let j=bubbles.length-1;j>=0;j--){const b=bubbles[j];b.z-=0.7*simDt;b.ph+=simDt*4;b.x+=([0,0.3,0.7,1.4][env.courant]||0)*simDt*8;if(b.z<=0)bubbles.splice(j,1);}
+  // fin de plongée
+  if(ds.every(d=>d.dived&&d.depth<0.4)){state.surfT+=simDt;if(state.surfT>=180)endDive();}else state.surfT=0;
+}
+
+let last=performance.now();
+function frame(now){
+  const rdt=Math.min(0.1,(now-last)/1000);last=now;rdtGlobal=rdt;
+  if(state.phase==='dive'&&!state.paused)simulate(rdt*state.speed);
+  else if(state.phase==='setup'){for(const d of activeDivers()){d.kick+=rdt*1.2;}}
+  render(now);
+  updateUI(now);
+  requestAnimationFrame(frame);
+}
+
+/* ================= Interface dynamique ================= */
+const FIELDS=['MAIN GF','GF NOW / SURF','CONSO L/MIN','TTR','PPO2','TEMP'];
+function ordiUI(d,now){
+  const o=$('#ordi'+(d.i+1)),q=k=>o.querySelector(`[data-k="${k}"]`);
+  const set=(k,html)=>{const el=q(k);if(el.innerHTML!==html)el.innerHTML=html;};
+  set('depth',d.depth<0.05?'0.0':d.depth.toFixed(1));
+  q('depth').style.color=(state.phase==='dive'&&(d.depth>=env.profMax||d.depth>d.pmu))?'#ef476f':'#fff';
+  set('max',d.maxDepth.toFixed(1));
+  const s=Math.floor(d.dtime);set('dtime',`${Math.floor(s/60)}<small>${String(s%60).padStart(2,'0')}</small>`);
+  const v2=q('v2');
+  if(state.phase==='setup'){set('l2','NO<br>DECO');set('v2','--');v2.style.color='#fff';}
+  else if(d.inDeco&&d.stops[0]){set('l2',`DECO ${d.stops[0].z}m<br>TTS ${Math.ceil(d.tts)}'`);set('v2',d.stops[0].t+"'");v2.style.color='#ffd166';}
+  else if(d.safety.active){set('l2','SAFETY<br>STOP');set('v2',fmt(d.safety.rem).replace(/^0/,''));v2.style.color='#3ddc84';}
+  else if(d.safety.done&&d.depth<6.5&&d.depth>0.5){set('l2','SAFETY<br>STOP');set('v2','✓');v2.style.color='#3ddc84';}
+  else{set('l2','NO<br>DECO');set('v2',Math.min(99,Math.floor(d.ndl))+"'");v2.style.color='#fff';}
+  set('bar',String(Math.max(0,Math.round(d.bar))));
+  const lim=speedLimit(d.depth),v3=q('v3');
+  if(state.phase==='dive'&&d.rate>1.5&&d.depth>0.3){set('l3','M/MIN');set('v3',String(Math.round(d.rate)));const r=d.rate/lim;v3.style.color=r>1?'#ef476f':r>0.8?'#ffd166':'#3ddc84';}
+  else{
+    v3.style.color='#fff';
+    let f=d.field;if(f===4&&d.fO2<0.22)f=d.field=5;
+    set('l3',FIELDS[f].replace(' / ','<br>'));
+    const P=pamb(d.depth);
+    const val=[`${Math.round(d.gfL*100)}/${Math.round(d.gfH*100)}`,`${Math.round(d.gfNowV)}/${Math.round(d.gfSurf)}`,`${Math.round(d.sac)}`,
+      (()=>{const ttr=(d.bar-env.reserve)*d.vol/(d.sac*P);return d.bar<=env.reserve?'0\'':Math.min(99,Math.floor(ttr))+"'";})(),
+      (d.fO2*P).toFixed(2),`${Math.round(env.tEau)}°`][f];
+    set('v3',val);
+  }
+  // barres
+  const b1=q('b1');
+  if(state.phase==='dive'&&d.rate>1.5){const r=d.rate/lim;b1.style.width=Math.min(100,r*100)+'%';b1.style.background=r>1?'#ef476f':r>0.8?'#ffd166':'#3ddc84';}
+  else{b1.style.width=Math.min(100,d.gfSurf)+'%';b1.style.background='#d63ad6';}
+  const b2=q('b2'),pmax=d.p.pression,mid=env.miPression;
+  b2.style.width=clamp(d.bar/pmax*100,0,100)+'%';
+  b2.style.background=d.bar>(pmax+mid)/2?'#3a86ff':d.bar>mid?'#3ddc84':d.bar>50?'#ffd166':'#ef476f';
+  // message
+  const m=state.phase==='dive'?currentMsg(d,now):null,me=q('msg');
+  if(m){me.style.display='block';me.className='msg '+m.cls+(m.blink?' blink':'');if(me.textContent!==m.text)me.textContent=m.text;}else me.style.display='none';
+  set('mode',state.phase==='setup'?'SURFACE · PRÊT':d.depth<0.3?'SURFACE':d.inDeco?'DÉCO':'PLONGÉE');
+  // stab
+  const gi=$('#gauge'+(d.i+1)+' i'),B=state.phase==='setup'?0:d.Bnet,f=clamp(B/5,-1,1)*50;
+  gi.style.top=(f>=0?50-f:50)+'%';gi.style.height=Math.abs(f)+'%';
+  gi.style.background=Math.abs(B)<(document.body.classList.contains('noaid')?0.5:ASSIST_KG)?'#3ddc84':B>0?'#ffd166':'#4ea8ff';
+  const vz=-d.v*60,gt=$('#gtxt'+(d.i+1)),gtxt=(B>=0?'+':'−')+fr(Math.abs(B))+' kg<br>'+(Math.abs(vz)<0.5?'stable':(vz>0?'↑ ':'↓ ')+Math.round(Math.abs(vz))+' m/min');
+  if(gt.innerHTML!==gtxt)gt.innerHTML=gtxt;
+  const vol=$('#vol'+(d.i+1)),bl=Math.min(BCD_MAX,d.bcdN/pamb(d.depth)).toFixed(1)+' L';if(vol.textContent!==bl)vol.textContent=bl;
+}
+function varsUI(d){
+  document.querySelectorAll('#col'+(d.i+1)+' .var').forEach(row=>{
+    const k=row.dataset.v,v=d.vars[k],inp=row.querySelector('input'),vv=row.querySelector('.vv');
+    if(d.modes[k]==='A'&&Math.abs(+inp.value-v)>=0.5)inp.value=Math.round(v);
+    const txt=k==='conso'?Math.round(d.sac)+' L/min':Math.round(v)+' %';if(vv.textContent!==txt)vv.textContent=txt;
+  });
+}
+function updateUI(now){
+  $('#chrono').textContent=fmt(state.t);
+  for(const d of activeDivers()){ordiUI(d,now);varsUI(d);}
+  // bip répétitif pour les alarmes rouges persistantes
+  if(state.phase==='dive'&&!state.paused&&now-state.lastBeep>800){
+    for(const d of activeDivers()){if(['vitesse','air','palier','mod'].some(k=>d.al[k]&&d.al[k].on)){beep(d,1);state.lastBeep=now;}}
+  }
+  const bn=$('#banner');
+  if(state.phase==='dive'&&state.surfT>0){
+    if(!bn.firstChild){bn.innerHTML=`<span id="bnTxt"></span><button class="tbtn" id="bnEnd">Terminer</button>`;$('#bnEnd').onclick=endDive;}
+    bn.style.display='flex';$('#bnTxt').textContent='Plongeurs en surface · fin de plongée dans '+fmt(180-state.surfT);}
+  else bn.style.display='none';
+}
+
+/* ---------- Mise à jour hors plongée ---------- */
+function refreshSetup(){
+  env=readEnv();
+  for(let i=0;i<2;i++){
+    const p=readDiverParams(i);
+    $('#d'+(i+1)+'_lest_hint').textContent='conseillé : '+fr(lestConseille(p))+' kg';
+    const fo=p.gaz/100,pmu=pmuOf(fo,p.ppo2);
+    $('#d'+(i+1)+'_gaz_hint').textContent=p.gaz>21?'PEA à la PMU : '+fr(peaOf(fo,pmu))+' m':'';
+    const ph=$('#d'+(i+1)+'_ppo2_hint');ph.textContent='PMU : '+fr(pmu)+' m'+(pmu<env.profMax?' < prof. max !':'');ph.style.color=pmu<env.profMax?'#ef476f':'';
+    $('#psum'+(i+1)).textContent=`${p.sexe==='H'?'Homme':'Femme'} · ${p.age} ans · ${p.poids} kg · ${p.niveau} · lest ${fr(p.lest)} kg · ${(SUIT[p.combi]&&p.combi!=='etanche')?'humide '+p.combi+' mm':'étanche'} · ${p.gaz>21?'Nitrox '+p.gaz:'Air'} (ppO2 ${fr(p.ppo2)}, PMU ${fr(pmuOf(p.gaz/100,p.ppo2))} m) · ${p.bloc} L / ${p.pression} bar · GF ${p.gf}`;
+  }
+  $('#col2').classList.toggle('off',env.nb<2);
+  $('#stab2').style.display=$('#signs2').style.display=env.nb<2?'none':'';
+  if(state.phase==='setup'){divers=[makeDiver(0),makeDiver(1)];bubbles.length=0;}
+  saveParams();
+}
+document.querySelectorAll('#band input,#band select,.col input:not([type=range]),.col select').forEach(el=>{el.addEventListener('change',refreshSetup);el.addEventListener('input',()=>{if(el.type==='number')refreshSetup();});});
+
+function lockParams(lock){
+  document.querySelectorAll('#band .fields input,#band .fields select,.dfields input,.dfields select').forEach(el=>el.disabled=lock);
+  for(let n=1;n<=2;n++){$('#psec'+n).classList.toggle('collapsed',lock);$('#ptog'+n).style.display=lock?'':'none';$('#ptog'+n).textContent='voir';}
+}
+for(let n=1;n<=2;n++)$('#ptog'+n).onclick=()=>{const s=$('#psec'+n);s.classList.toggle('collapsed');$('#ptog'+n).textContent=s.classList.contains('collapsed')?'voir':'masquer';};
+
+/* ---------- Phases ---------- */
+function startDive(){
+  initAudio();
+  refreshSetup();
+  state.phase='dive';state.paused=false;state.t=0;state.events=[];state.profile=[];state.surfT=0;state.sep=false;state.sepT=0;state.sepMax=0;state.decoAcc=0;state.profAcc=0;
+  divers=[makeDiver(0),makeDiver(1)];bubbles.length=0;
+  state.speed=1;VR.start();
+  lockParams(true);
+  $('#btnStart').textContent='Fin de plongée';$('#btnStart').classList.add('end');
+  logEvent(null,'Mise à l’eau depuis '+{bateau:'le bateau',ponton:'le ponton',plage:'la plage'}[env.miseEau]+' · purgez la stab pour descendre','ok');
+  updatePause();
+}
+function resetSim(){
+  state.phase='setup';state.paused=false;state.t=0;state.events=[];state.profile=[];state.surfT=0;state.sep=false;
+  lockParams(false);$('#btnStart').textContent='Mise à l’eau';$('#btnStart').classList.remove('end');
+  $('#debrief').classList.remove('show');renderJournal();refreshSetup();updatePause();
+}
+function endDive(){
+  if(state.phase!=='dive')return;
+  state.phase='ended';stopAllAir();for(const d of divers){d.inflating=d.deflating=false;}
+  logEvent(null,'Fin de plongée','ok');
+  showDebrief();
+}
+$('#btnStart').onclick=()=>{if(state.phase==='setup')startDive();else if(state.phase==='dive')endDive();else resetSim();};
+
+function updatePause(){const b=$('#btnPause');b.classList.toggle('on',state.paused);b.textContent=state.paused?'▶ Reprendre':'⏸ Pause';}
+function togglePause(){if(state.phase!=='dive')return;state.paused=!state.paused;updatePause();}
+function cycleSpeed(){const L=[1,2,5,10];state.speed=L[(L.indexOf(state.speed)+1)%L.length];const b=$('#btnSpeed');b.textContent='×'+state.speed;b.classList.toggle('on',state.speed>1);}
+function toggleSound(){state.mute=!state.mute;if(state.mute)stopAllAir();$('#btnSound').textContent=state.mute?'🔇':'🔊';}
+function toggleAid(){document.body.classList.toggle('noaid');$('#btnAid').classList.toggle('on',!document.body.classList.contains('noaid'));}
+$('#btnAid').onclick=toggleAid;
+$('#btnPause').onclick=togglePause;$('#btnSpeed').onclick=cycleSpeed;$('#btnSound').onclick=toggleSound;
+$('#btnReset').onclick=resetSim;
+$('#btnHelp').onclick=()=>$('#helpModal').classList.add('show');
+$('#btnGo').onclick=()=>{$('#helpModal').classList.remove('show');initAudio();};
+
+/* ---------- Commandes stab ---------- */
+function stab(i,a,down){
+  const d=divers[i];if(!d||state.phase!=='dive'||i>=env.nb)return;
+  const btn=document.querySelector(`.stab button[data-d="${i}"][data-a="${a}"]`);btn&&btn.classList.toggle('held',down);
+  if(a==='in'){
+    if(down!==d.inflating)airSound(d,'in',down);
+    if(down&&!d.inflating){d.inT=performance.now();const P=pamb(d.depth);if(d.bar>1){d.bcdN=Math.min(BCD_MAX*P,d.bcdN+PUFF_IN*P);d.bar-=PUFF_IN*P/d.vol;}}
+    d.inflating=down;
+  }else{
+    if(down!==d.deflating)airSound(d,'out',down);
+    if(down&&!d.deflating){d.outT=performance.now();const P=pamb(d.depth);d.bcdN=Math.max(0,d.bcdN-PUFF_OUT*P);}
+    d.deflating=down;
+  }
+}
+document.querySelectorAll('.stab button').forEach(b=>{
+  const on=e=>{e.preventDefault();initAudio();b.setPointerCapture&&b.setPointerCapture(e.pointerId);stab(+b.dataset.d,b.dataset.a,true);};
+  const off=()=>{stab(+b.dataset.d,b.dataset.a,false);};
+  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);
+});
+const KEYMAP={}; // en VR, chaque plongeur commande son gilet dans son casque
+function keyHandler(e,down){
+  if(e.target.matches('input,select,textarea'))return;
+  const k=e.key.toLowerCase();
+  if(KEYMAP[k]){e.preventDefault();const [i,a]=KEYMAP[k];stab(i,a,down);return;}
+  if(!down)return;
+  if(k==='m')toggleSound();
+  else if(k==='h')$('#helpModal').classList.toggle('show');
+  else if(k==='r'&&(state.paused||state.phase!=='dive'))resetSim();
+  else if(k==='escape'){$('#helpModal').classList.remove('show');}
+}
+window.addEventListener('keydown',e=>{if(!e.repeat)keyHandler(e,true);else if(KEYMAP[e.key.toLowerCase()])e.preventDefault();});
+window.addEventListener('keyup',e=>keyHandler(e,false));
+window.addEventListener('blur',()=>{stopAllAir();for(const d of divers){d.inflating=d.deflating=false;}document.querySelectorAll('.held').forEach(b=>b.classList.remove('held'));});
+
+/* ---------- Ordinateurs, variables, signes ---------- */
+for(let n=1;n<=2;n++)$('#ordi'+n).onclick=()=>{const d=divers[n-1];if(!d)return;d.field=(d.field+1)%FIELDS.length;if(d.field===4&&d.fO2<0.22)d.field=5;};
+document.querySelectorAll('.var').forEach(row=>{
+  const i=row.closest('#col2')?1:0,k=row.dataset.v,btn=row.querySelector('.ma'),inp=row.querySelector('input');
+  btn.onclick=()=>{const auto=!btn.classList.contains('auto');btn.classList.toggle('auto',auto);btn.textContent=auto?'A':'M';row.classList.toggle('auto',auto);
+    const d=divers[i];if(d){d.modes[k]=auto?'A':'M';if(!auto)d.vars[k]=+inp.value;updateSac(d);}};
+  inp.addEventListener('input',()=>{const d=divers[i];if(d&&d.modes[k]==='M'){d.vars[k]=+inp.value;updateSac(d);}});
+});
+document.querySelectorAll('.sbtn').forEach(b=>b.onclick=()=>{
+  const d=divers[+b.dataset.d];if(!d)return;const lab=b.textContent;
+  d.sign={text:lab,until:performance.now()+4500};
+  if(state.phase==='dive')logEvent(d,'signe « '+lab.replace(/^\S+\s/,'')+' »','');
+});
+
+/* ================= Débriefing ================= */
+function showDebrief(){
+  const ds=activeDivers(),dur=state.t;
+  const row=(lab,f)=>`<tr><th>${lab}</th>${ds.map(d=>`<td>${f(d)}</td>`).join('')}</tr>`;
+  const todo=[];
+  for(const d of ds){const s=d.stats,n=d.name;
+    if(s.speedAlarms)todo.push(`${n} : ${s.speedAlarms} dépassement(s) de la vitesse de remontée (pointe à ${fr(s.maxRate)} m/min vers ${fr(s.maxRateDepth)} m). Purgez la stab plus tôt et par petites touches.`);
+    if(s.errRem)todo.push(`${n} : remontée rapide sur plus de 20 m. Un ordinateur réel se serait bloqué 48 h.`);
+    if(s.decoMiss>0)todo.push(`${n} : ${Math.round(s.decoMiss)} s passées au-dessus du palier de décompression obligatoire.`);
+    if(d.maxDepth>10&&!d.safety.done)todo.push(`${n} : palier de sécurité de 3 min entre 3 et 6 m non effectué.`);
+    if(s.outOfAir)todo.push(`${n} : panne d’air. Surveillez le manomètre, respectez mi-pression et réserve.`);
+    else if(s.reserveDepth)todo.push(`${n} : réserve (${env.reserve} bar) atteinte sous l’eau, à ${fr(s.reserveDepth)} m. On doit être en surface avant.`);
+    if(s.maxOver)todo.push(`${n} : profondeur max prévue dépassée (${fr(s.maxOver)} m pour ${env.profMax} m prévus).`);
+    if(s.mod)todo.push(`${n} : profondeur limite du mélange (PMU ${fr(d.pmu)} m pour une ppO2 de ${fr(d.ppo2max)} bar) dépassée.`);
+    if(d.dtime>env.dureeMax*60)todo.push(`${n} : durée prévue dépassée (${Math.round(d.dtime/60)} min pour ${env.dureeMax} min).`);
+    if(s.bottom)todo.push(`${n} : ${s.bottom} contact(s) avec le fond. Gardez une flottabilité neutre au-dessus du fond.`);
+  }
+  if(ds.length===2&&state.sepT>0)todo.push(`Binôme séparé pendant ${Math.round(state.sepT)} s (écart max ${fr(state.sepMax)} m). Restez à portée de main de votre binôme.`);
+  const sacAvg=d=>d.stats.pInt>0?Math.round(d.stats.gasL/d.stats.pInt):'–';
+  $('#debriefCard').innerHTML=`
+   <h1>Débriefing de la plongée</h1>
+   <p>Durée totale ${fmt(dur)} · ${{bateau:'départ bateau',ponton:'départ ponton',plage:'départ plage'}[env.miseEau]} · eau ${env.eau==='salee'?'salée':'douce'} à ${env.tEau} °C · courant ${['nul','faible','moyen','fort'][env.courant]}</p>
+   <p>Plongée du ${new Date().toLocaleString('fr-FR',{dateStyle:'full',timeStyle:'short'})}</p>
+   ${ds.map(d=>`<div class="dpeople"><b style="color:${d.col}">${d.name}</b> · ${$('#psum'+(d.i+1)).textContent}</div>`).join('')}
+   <h3>Profil</h3>
+   <canvas id="profCv" style="width:100%;height:250px;background:#071827;border-radius:8px"></canvas>
+   <h3>Résultats</h3>
+   <table class="dtable"><tr><th></th>${ds.map(d=>`<th style="color:${d.col}">${d.name}</th>`).join('')}</tr>
+    ${row('Profondeur max',d=>fr(d.maxDepth)+' m')}
+    ${row('Durée sous l’eau (DTIME)',d=>fmt(d.dtime))}
+    ${row('Pression début → fin',d=>`${d.p.pression} → ${Math.round(d.bar)} bar`)}
+    ${row('Consommation moyenne (ramenée en surface)',d=>sacAvg(d)+' L/min')}
+    ${row('Vitesse de remontée max',d=>fr(d.stats.maxRate)+' m/min')}
+    ${row('Alarmes de vitesse',d=>d.stats.speedAlarms)}
+    ${row('Palier de sécurité',d=>d.maxDepth<=10?'non requis':d.safety.done?'✓ effectué':'✗ non effectué')}
+    ${row('Décompression obligatoire',d=>d.anchor>0||d.al.deco&&d.al.deco.latched?'oui':'non')}
+    ${row('Saturation en fin de plongée (GF surface)',d=>Math.round(d.gfSurf)+' %')}
+   </table>
+   <h3>Points à revoir</h3>
+   <ul class="todo">${todo.length?todo.map(x=>`<li>${x}</li>`).join(''):'<li>Plongée propre, rien à signaler. Bravo !</li>'}</ul>
+   <h3>Journal complet</h3>
+   <div class="dlog" style="max-height:160px;overflow:auto;font-size:12px;color:#c9d7e4">${state.events.map(e=>`<div><span style="color:#8ea3b8">${fmt(e.t)}</span> ${e.who?`<b style="color:${e.di?'var(--p2)':'var(--p1)'}">${e.who}</b> · `:''}${e.text}</div>`).join('')}</div>
+   <div class="brow"><button style="background:#3ddc84;color:#06111c" id="dbAgain">Nouvelle plongée</button><button style="background:#4cc9f0;color:#06111c" id="dbPrint">🖨 Imprimer / PDF</button><button style="background:#ff9f43;color:#06111c" id="dbSave">💾 Enregistrer</button><button style="background:#23405c;color:#e7eef5" id="dbClose">Revoir la scène</button></div>`;
+  $('#debrief').classList.add('show');
+  $('#dbAgain').onclick=resetSim;
+  $('#dbPrint').onclick=()=>window.print();
+  $('#dbSave').onclick=saveDebrief;
+  $('#dbClose').onclick=()=>{$('#debrief').classList.remove('show');$('#btnStart').textContent='Nouvelle plongée';};
+  drawProfile();
+}
+function drawProfile(light){
+  const c=$('#profCv');if(!c)return;const r=c.getBoundingClientRect(),dpr=Math.max(2,window.devicePixelRatio||1);
+  const w=r.width||900,h=r.height||250;c.width=w*dpr;c.height=h*dpr;
+  const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);
+  x.fillStyle=light?'#ffffff':'#071827';x.fillRect(0,0,w,h);
+  const L=44,R=12,T=12,B=26,ds=activeDivers();
+  const tmax=Math.max(60,state.t),zmax=Math.max(5,...ds.map(d=>d.maxDepth),env.profMax)*1.1;
+  const X=t=>L+(w-L-R)*t/tmax,Y=z=>T+(h-T-B)*z/zmax;
+  x.font='11px Inter';x.fillStyle=light?'#444':'#8ea3b8';x.strokeStyle=light?'rgba(0,0,0,.12)':'rgba(255,255,255,.08)';x.textAlign='right';
+  const zs=zmax>30?10:5;for(let z=0;z<=zmax;z+=zs){x.beginPath();x.moveTo(L,Y(z));x.lineTo(w-R,Y(z));x.stroke();x.fillText(z+' m',L-6,Y(z)+4);}
+  x.textAlign='center';const ts=tmax>1800?300:tmax>600?120:60;for(let t=0;t<=tmax;t+=ts){x.fillText(Math.round(t/60)+' min',X(t),h-8);}
+  x.fillStyle=light?'rgba(61,180,110,.15)':'rgba(61,220,132,.08)';x.fillRect(L,Y(3),w-L-R,Y(6)-Y(3));
+  x.strokeStyle='rgba(239,71,111,.7)';x.setLineDash([6,5]);x.beginPath();x.moveTo(L,Y(env.profMax));x.lineTo(w-R,Y(env.profMax));x.stroke();x.setLineDash([]);
+  ds.forEach((d,j)=>{x.strokeStyle=light?(d.i?'#1d8fc4':'#e07b14'):d.col;x.lineWidth=2;x.beginPath();x.moveTo(X(0),Y(0));for(const p of state.profile)x.lineTo(X(p.t),Y(p.z[j]));x.lineTo(X(state.t),Y(d.depth));x.stroke();});
+  for(const e of state.events){if(e.cls==='red'&&e.depth!=null){x.fillStyle='#ef476f';x.beginPath();x.arc(X(e.t),Y(e.depth),3.5,0,7);x.fill();}}
+}
+
+window.addEventListener('beforeprint',()=>{if($('#debrief').classList.contains('show'))drawProfile(true);});
+window.addEventListener('afterprint',()=>{if($('#debrief').classList.contains('show'))drawProfile(false);});
+// Enregistre le compte rendu dans un fichier HTML autonome (lisible et imprimable dans n'importe quel navigateur)
+function saveDebrief(){
+  const card=$('#debriefCard');drawProfile(true);const img=$('#profCv').toDataURL('image/png');drawProfile(false);
+  const clone=card.cloneNode(true);
+  clone.querySelector('.brow').remove();
+  const cv=clone.querySelector('#profCv');const im=document.createElement('img');im.src=img;im.alt='Profil de plongée';im.style.cssText='width:100%;border:1px solid #ccc;border-radius:8px';cv.replaceWith(im);
+  const lg=clone.querySelector('.dlog');if(lg){lg.style.maxHeight='none';lg.style.color='#222';}
+  clone.querySelectorAll('[style*="var(--p1)"]').forEach(e=>e.style.color='#e07b14');
+  clone.querySelectorAll('[style*="var(--p2)"]').forEach(e=>e.style.color='#1d8fc4');
+  const doc=`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>SIMUDIVE · Débriefing</title>
+<style>body{font:14px/1.45 -apple-system,'Segoe UI',Inter,Arial,sans-serif;color:#111;max-width:900px;margin:24px auto;padding:0 16px}
+h1{font:700 26px 'Barlow Condensed','Arial Narrow',sans-serif;margin:0 0 4px}h3{font:600 11px Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#555;margin:16px 0 6px}
+p{margin:4px 0}.dpeople{font-size:12px;margin:2px 0}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:4px 8px;border-bottom:1px solid #ddd;text-align:left}th{color:#555}
+.brand{font:700 13px Arial,sans-serif;letter-spacing:.12em;color:#1d8fc4;margin-bottom:8px}.dlog{font-size:12px}@media print{body{margin:0}}</style></head>
+<body><div class="brand">SIMUDIVE · simudive.com</div>${clone.innerHTML}</body></html>`;
+  const n=new Date(),z=v=>String(v).padStart(2,'0');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([doc],{type:'text/html'}));
+  a.download=`simudive-debriefing-${n.getFullYear()}-${z(n.getMonth()+1)}-${z(n.getDate())}-${z(n.getHours())}h${z(n.getMinutes())}.html`;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
+}
+
+/* ================= Démarrage ================= */
+loadParams();
+env=readEnv();
+// lest initial = lest conseillé si aucune sauvegarde
+try{if(!localStorage.getItem('simudive.params')){for(let i=0;i<2;i++){setVal('d'+(i+1)+'_lest',lestConseille(readDiverParams(i)));}}}catch(e){}
+refreshSetup();
+resize();
+renderJournal();
+VR.init({state,env:()=>env,divers:()=>divers,activeDivers,pamb,
+  ballast:p=>{const s=SUIT[p.combi]||SUIT['7'];return {fixed:p.poids*(env.rhoW/rhoBody(p)-1)+TANK[p.bloc]-1.0-p.lest,suitLitres:s.v0*Math.pow(p.poids/75,s.ex),dry:!!s.dry};},
+logEvent,updateVars,safetyStop,spawnBubble,
+  loadTissues:(d,z,minutes)=>loadT(d.T,z,minutes,d.fN2)});
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

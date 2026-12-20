@@ -10,10 +10,12 @@ Python 3 seul suffit : aucune bibliothèque à installer.
 """
 
 import argparse
+import ipaddress
 import json
 import os
 import queue
 import socket
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -43,7 +45,36 @@ class Etat:
         self.plongeurs = {}   # id -> dict
         self.abonnes = set()  # files des pages connectées
         self.adresses = {}    # id -> {adresse du casque: (socket, dernière réception)}
+        self.consignes = {}   # id -> dernières consignes du directeur de plongée pour ce casque
         self.noms = self._lire_noms()
+
+    def donner_consignes(self, casques):
+        """Consignes de la console Simudive (simudiveVR.html), par casque. Elles remplacent les précédentes."""
+        consignes = {str(i)[:16]: dict(c) for i, c in casques.items() if isinstance(c, dict)}
+        with self.verrou:
+            self.consignes = consignes
+        self.envoyer_consignes()
+
+    def envoyer_consignes(self):
+        """L'UDP peut perdre un paquet : les consignes complètes repartent chaque seconde, le casque ignore les répétitions."""
+        maintenant = time.time()
+        envois = []
+        with self.verrou:
+            for ident, consigne in self.consignes.items():
+                adresses = [(s, a) for a, (s, vu) in self.adresses.get(ident, {}).items() if maintenant - vu < 10]
+                if adresses:
+                    paquet = json.dumps(dict(consigne, type="dp", to=ident), ensure_ascii=False, separators=(",", ":")).encode()
+                    envois += [(s, a, paquet) for s, a in adresses]
+        for s, a, paquet in envois:
+            try:
+                s.sendto(paquet, a)
+            except OSError:
+                pass
+
+    def repeter_consignes(self):
+        while True:
+            time.sleep(1.0)
+            self.envoyer_consignes()
 
     def _lire_noms(self):
         try:
@@ -182,7 +213,10 @@ def ecouter_udp(etat, port, ipv6=False):
         return
     connus = set()
     while True:
-        donnees, adresse = s.recvfrom(65535)
+        try:
+            donnees, adresse = s.recvfrom(65535)
+        except ConnectionResetError:
+            continue  # Windows : un casque vient de se fermer, la réception des autres continue
         try:
             paquet = json.loads(donnees.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
@@ -224,7 +258,25 @@ def creer_gestionnaire(etat):
                 contenu = f.read()
             self.envoyer(200, contenu, TYPES.get(os.path.splitext(fichier)[1], "application/octet-stream"))
 
+        def consignes_dp(self):
+            # Seul l'ordinateur du directeur de plongée commande les casques, et seulement depuis la console.
+            if not ipaddress.ip_address(self.client_address[0]).is_loopback:
+                return self.envoyer(403, "Réservé à l'ordinateur du DP".encode(), "text/plain; charset=utf-8")
+            if self.headers.get_content_type() != "application/json":
+                return self.envoyer(415, b"JSON attendu", "text/plain; charset=utf-8")
+            try:
+                longueur = int(self.headers.get("Content-Length", 0))
+                if not 0 < longueur <= 65536:
+                    raise ValueError
+                demande = json.loads(self.rfile.read(longueur).decode("utf-8"))
+                etat.donner_consignes(demande["casques"])
+            except (ValueError, KeyError, TypeError, AttributeError):
+                return self.envoyer(400, b"Demande invalide", "text/plain; charset=utf-8")
+            self.envoyer(204, b"", "text/plain")
+
         def do_POST(self):
+            if urlparse(self.path).path == "/dp":
+                return self.consignes_dp()
             if urlparse(self.path).path != "/rename":
                 return self.envoyer(404, b"Introuvable", "text/plain; charset=utf-8")
             try:
@@ -306,14 +358,19 @@ def main():
     parser.add_argument("--udp", type=int, default=47810, help="port de réception des casques (47810)")
     args = parser.parse_args()
 
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # accents et flèches dans la console Windows
+
     etat = Etat()
+    threading.Thread(target=etat.repeter_consignes, daemon=True).start()
     threading.Thread(target=ecouter_udp, args=(etat, args.udp), daemon=True).start()
     threading.Thread(target=ecouter_udp, args=(etat, args.udp, True), daemon=True).start()
     serveur = ThreadingHTTPServer(("0.0.0.0", args.web), creer_gestionnaire(etat))
     serveur.daemon_threads = True
 
     print("\n  Plongée VR — suivi des plongeurs en direct\n")
-    print(f"  Sur ce Mac :          http://localhost:{args.web}")
+    print(f"  Console du DP :       http://localhost:{args.web}/simudiveVR.html")
+    print(f"  Page de suivi :       http://localhost:{args.web}")
     for a in adresses_locales():
         print(f"  Sur le même Wi-Fi :   http://{a}:{args.web}")
     print(f"\n  En attente des casques (UDP {args.udp})…  Ctrl+C pour arrêter.\n", flush=True)

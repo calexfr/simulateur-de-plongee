@@ -1,0 +1,37 @@
+﻿SIMUDIVE VR - Serveur et console du directeur de plongée (DP)
+=============================================================
+
+Ce dossier fait tourner, sur un PC ou un Mac, la console du DP reliée aux
+casques Meta Quest des plongeurs. L'application du casque s'installe à part.
+
+IL FAUT
+- Python 3, gratuit : https://www.python.org/downloads/
+  (aucune autre bibliothèque à installer)
+- L'ordinateur et les casques sur le MÊME réseau Wi-Fi.
+
+DÉMARRER
+1. Décompressez tout le zip dans un dossier (ne lancez rien depuis le zip).
+2. Windows : double-cliquez sur « Lancer Simudive VR.bat ».
+   Si Windows affiche « Windows a protégé votre ordinateur », cliquez sur
+   « Informations complémentaires », puis « Exécuter quand même ».
+   Mac : double-cliquez sur « Lancer le suivi.command ».
+   Si le Mac refuse, clic droit sur le fichier, puis « Ouvrir ».
+3. Si le pare-feu pose la question, autorisez Python sur les réseaux PRIVÉS.
+   Sans cela, les casques ne sont pas vus.
+4. Ouvrez la console du DP : http://localhost:8080/simudiveVR.html
+   (sous Windows, elle s'ouvre toute seule)
+5. Lancez Simudive VR dans chaque casque : il apparaît dans la liste de la
+   console. Choisissez un casque par plongeur, réglez la plongée, puis cliquez
+   sur « Mise à l'eau ».
+
+Gardez la fenêtre noire ouverte pendant la plongée. Pour arrêter le serveur,
+fermez-la.
+
+UN CASQUE N'APPARAÎT PAS ?
+- Vérifiez qu'il est sur le même Wi-Fi que l'ordinateur.
+- Évitez les Wi-Fi « invités » ou publics : ils isolent les appareils.
+- Vérifiez que Python est autorisé dans le pare-feu.
+- Sous Windows, le réseau Wi-Fi doit être réglé sur « Privé ».
+
+ATTENTION : c'est un jeu pédagogique. Ses calculs de paliers ne doivent
+JAMAIS servir à préparer une vraie plongée.

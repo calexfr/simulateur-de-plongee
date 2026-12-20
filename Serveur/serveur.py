@@ -107,7 +107,8 @@ class Etat:
             seq = int(paquet.get("seq", 0))
             if p:
                 # Le même paquet arrive par plusieurs chemins (diffusion + passerelle) : on garde le plus récent.
-                if seq <= p["seq"] and p["seq"] - seq < 100:
+                # Après 2 s de silence, un petit numéro vient d'une appli relancée, pas d'un doublon.
+                if seq <= p["seq"] and p["seq"] - seq < 100 and maintenant - p["seen"] < 2.0:
                     return
                 if seq < p["seq"]:  # l'appli a redémarré
                     p["history"] = []

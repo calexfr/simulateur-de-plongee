@@ -65,7 +65,7 @@ window.SimudiveVR = (() => {
 
   function connect() {
     const es = new EventSource('events');
-    es.onopen = () => { linkOk = true; };
+    es.onopen = () => { linkOk = true; lastOrders = ''; }; // serveur relancé : il a oublié les consignes
     es.onerror = () => { linkOk = false; };
     es.onmessage = e => { try { onMessage(JSON.parse(e.data)); } catch (err) { console.error(err); } };
   }

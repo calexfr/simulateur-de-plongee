@@ -20,8 +20,8 @@ namespace PlongeeVR
             Turn = map.AddAction("Tourner", InputActionType.Value, expectedControlLayout: "Vector2");
             Turn.AddBinding("<XRController>{LeftHand}/{Primary2DAxis}");
 
-            Inflate = Button("Gonfler", "<XRController>{LeftHand}/{SecondaryButton}", "<Keyboard>/space");
-            Deflate = Button("Purger", "<XRController>{LeftHand}/{PrimaryButton}", "<Keyboard>/c");
+            Inflate = Button("Gonfler", "<XRController>{LeftHand}/{PrimaryButton}", "<Keyboard>/space");
+            Deflate = Button("Purger", "<XRController>{LeftHand}/{SecondaryButton}", "<Keyboard>/c");
             Lamp = Button("Lampe", "<XRController>{RightHand}/{PrimaryButton}", "<Keyboard>/l");
             Restart = Button("Recommencer", "<XRController>{RightHand}/{SecondaryButton}", "<Keyboard>/r");
             GripLeft = Axis("Prise gauche", "<XRController>{LeftHand}/{Grip}");

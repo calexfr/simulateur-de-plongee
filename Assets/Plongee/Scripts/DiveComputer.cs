@@ -17,6 +17,9 @@ namespace PlongeeVR
         public Renderer ascentBar, nitrogenBar, tankBar, alertBand;
         public AudioSource beeper;
 
+        /// <summary>Rotation autour de l'avant-bras, vers le pouce : l'écran se lit sans trop tourner le bras.</summary>
+        public const float InwardDegrees = 50f;
+
         const float SafetyStopSeconds = 180f;
         const float SoloMaxAscentRate = 12f;
         const float ShownAscentRate = 1.5f;  // au-delà, la ligne du bas affiche la vitesse de remontée
@@ -61,6 +64,9 @@ namespace PlongeeVR
         {
             block = new MaterialPropertyBlock();
             FitLayout();
+            Quaternion inward = Quaternion.AngleAxis(InwardDegrees, Vector3.forward);
+            transform.localPosition = inward * transform.localPosition;
+            transform.localRotation = inward * transform.localRotation;
         }
 
         /// <summary>Adapte l'écran d'origine aux infos plus longues de Simudive : une ligne par champ, réduite si besoin.</summary>

@@ -40,6 +40,7 @@ namespace PlongeeVR
             message.text = "";
             environment = FindFirstObjectByType<UnderwaterEnvironment>();
             notice = FindFirstObjectByType<DiveNotice>();
+            if (notice != null) notice.gameObject.AddComponent<StabGauge>().Build(diver, this, notice);
             ApplyFade();
         }
 

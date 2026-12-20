@@ -15,6 +15,7 @@ Réalisé avec Unity 6 (6000.3.26f1), URP et OpenXR.
   sur le tombant vers 17 m. Au-delà de 15 m il y fait noir : la lampe (**A**) révèle alors les couleurs de la roche.
 - Gérer sa flottabilité : l'air de la stab et la combinaison se compriment avec la profondeur.
 - Purger la stab comme en vrai : l'inflateur doit être levé à hauteur d'épaule.
+- Voir l'effet de la stab : une jauge à gauche montre l'air du gilet, la flottabilité et la vitesse verticale.
 - Surveiller son ordinateur : profondeur, durée, temps sans palier, pression et temps avant réserve.
 - Plonger à deux et se voir sous l'eau, pendant qu'un ordinateur suit les deux plongeurs en direct.
 
@@ -22,8 +23,8 @@ Réalisé avec Unity 6 (6000.3.26f1), URP et OpenXR.
 
 | Manette | Commande | Action |
 |---|---|---|
-| Gauche | **Y** | Gonfler la stab (monter) |
-| Gauche | **X** | Purger la stab (descendre), inflateur à hauteur d'épaule |
+| Gauche | **X** | Gonfler la stab (monter) |
+| Gauche | **Y** | Purger la stab (descendre), inflateur à hauteur d'épaule |
 | Droite | **Stick** | Palmer vers où l'on regarde |
 | Droite | **A** | Allumer ou éteindre la lampe, tenue dans la main droite : elle éclaire là où on la pointe |
 | Droite | **B** | Nouvelle plongée, une fois la plongée terminée |

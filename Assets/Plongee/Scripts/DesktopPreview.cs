@@ -31,7 +31,7 @@ namespace PlongeeVR
             if (diver != null && diver.LampOn)
                 rightHand.SetPositionAndRotation(head.TransformPoint(new Vector3(0.16f, -0.24f, 0.34f)), head.rotation * Quaternion.Euler(6f, -5f, 0f));
             else
-                Place(rightHand, rightGlove, new Vector3(0f, -0.13f, 0.40f), Quaternion.LookRotation(new Vector3(-1f, 0.05f, 0.1f), new Vector3(0f, 0.45f, -0.9f)));
+                Place(rightHand, rightGlove, new Vector3(0f, -0.13f, 0.40f), Quaternion.LookRotation(new Vector3(-1f, 0.05f, 0.1f), new Vector3(0f, 0.45f, -0.9f)) * Quaternion.AngleAxis(-DiveComputer.InwardDegrees, Vector3.forward));
             // Maj : lever l'inflateur à hauteur d'épaule pour purger.
             bool raised = Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed;
             lift = Mathf.MoveTowards(lift, raised ? 0.40f : 0f, Time.deltaTime * 0.8f);

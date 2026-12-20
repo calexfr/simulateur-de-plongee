@@ -160,6 +160,10 @@ kbd{display:inline-block;min-width:22px;text-align:center;background:#e7eef5;col
 .vrlink{display:flex;align-items:center;gap:7px}
 .vrdot{width:9px;height:9px;border-radius:50%;flex:none}
 .vrlink select{flex:1;min-width:0;background:#061321;color:var(--text);border:1px solid #23405c;border-radius:5px;height:24px;font:12px Inter}
+.vrlive{border-color:#ffd166!important}
+.vrmsg{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.vrmsg input{flex:1 1 100%;min-width:0;background:#061321;color:var(--text);border:1px solid #23405c;border-radius:5px;height:26px;padding:0 7px;font:12px Inter}
+.vrmsg button{flex:none}
 .vrinfo{font-size:11px;color:var(--muted);white-space:nowrap}
 /* le gilet, la pause et la vitesse se commandent dans le casque : rien à actionner ici */
 body.vr .stab button,body.vr .stab .key,body.vr .signs,body.vr #btnPause,body.vr #btnSpeed,body.vr #btnAid{display:none}
@@ -228,6 +232,8 @@ body.vr .stab button,body.vr .stab .key,body.vr .signs,body.vr #btnPause,body.vr
   <h3>Commandes</h3>
   <div class="keys">
     <div class="k">🥽 Liste en haut de chaque colonne : choisir le casque de P1 et de P2</div>
+    <div class="k">💬 Message au plongeur : il s’affiche devant ses yeux pendant 10 s</div>
+    <div class="k">🌊 Pendant la plongée : courant, visibilité et T° eau (cadre jaune) restent modifiables</div>
     <div class="k">📏 Distance : verte jusqu’à 5 m, jaune jusqu’à 10 m, rouge au-delà</div>
     <div class="k"><kbd>M</kbd> Couper / remettre le son des alarmes</div>
     <div class="k"><kbd>H</kbd> Afficher cette aide</div>
@@ -289,6 +295,7 @@ const ENV_C=[
  ['miseEau','Mise à l’eau','select',[['bateau','Bateau'],['ponton','Ponton'],['plage','Plage']],'bateau'],
  ['eau','Eau','select',[['salee','Salée'],['douce','Douce']],'salee'],
  ['courant','Courant','select',[['0','Nul'],['1','Faible'],['2','Moyen'],['3','Fort']],'0'],
+ ['visib','Visibilité (m)','number',{min:3,max:35},18],
  ['fond','Fond du site (m)','number',{min:6,max:60},25],
 ];
 const DIV_F=[
@@ -312,7 +319,7 @@ const DIV_DEF=[
  {sexe:'F',age:29,poids:60,niveau:'N1',lest:4.5,combi:'7',gaz:'21',ppo2:'1.4',bloc:'12',pression:200,gf:'85/85',fatigue:3,nbPlongees:8,derniere:'2026-07-14'}];
 const VARS=[['fatigue','Fatigue'],['froid','Froid'],['conso','Conso gaz'],['essouf','Essoufflement'],['panique','Panique']];
 const SIGNS=[['ok','👌 Tout va bien'],['pb','✋ Ça ne va pas'],['froid','🥶 J’ai froid'],['res','✊ Réserve'],['air','🚫 Panne d’air'],['fin','🔚 Fin de plongée'],['up','👍 On remonte']];
-const NUMERIC=new Set(['profMax','dureeMax','miPression','reserve','dtrMax','tAir','tEau','vent','houle','courant','fond','nb','age','poids','lest','pression','fatigue','nbPlongees','bloc','gaz']);
+const NUMERIC=new Set(['profMax','dureeMax','miPression','reserve','dtrMax','tAir','tEau','vent','houle','courant','visib','fond','nb','age','poids','lest','pression','fatigue','nbPlongees','bloc','gaz']);
 
 const $=s=>document.querySelector(s);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -934,7 +941,8 @@ function refreshSetup(){
 document.querySelectorAll('#band input,#band select,.col input:not([type=range]),.col select').forEach(el=>{el.addEventListener('change',refreshSetup);el.addEventListener('input',()=>{if(el.type==='number')refreshSetup();});});
 
 function lockParams(lock){
-  document.querySelectorAll('#band .fields input,#band .fields select,.dfields input,.dfields select').forEach(el=>el.disabled=lock);
+  // courant, visibilité et température restent modifiables : ce sont les imprévus du DP
+  document.querySelectorAll('#band .fields input,#band .fields select,.dfields input,.dfields select').forEach(el=>{const live=VR.LIVE.includes(el.id);el.disabled=lock&&!live;el.classList.toggle('vrlive',lock&&live);});
   for(let n=1;n<=2;n++){$('#psec'+n).classList.toggle('collapsed',lock);$('#ptog'+n).style.display=lock?'':'none';$('#ptog'+n).textContent='voir';}
 }
 for(let n=1;n<=2;n++)$('#ptog'+n).onclick=()=>{const s=$('#psec'+n);s.classList.toggle('collapsed');$('#ptog'+n).textContent=s.classList.contains('collapsed')?'voir':'masquer';};

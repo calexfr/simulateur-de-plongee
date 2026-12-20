@@ -138,7 +138,8 @@ namespace PlongeeVR
                 force += Vector3.up * ((holdY + LungLitres * 0.08f - transform.position.y) * 60f - Velocity.y * 40f);
             else
                 force += Vector3.up * (State.NetBuoyancyKg(Depth, LungLitres) * 9.81f);
-            force += Drag(Velocity);
+            // Le courant emporte le plongeur : l'eau freine son mouvement par rapport à elle, pas au fond.
+            force += Drag(HoldingStart ? Velocity : Velocity - Settings.Current);
             Velocity += force / EffectiveMass * dt;
             Move(dt);
 

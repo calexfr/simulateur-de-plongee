@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.XR;
 
 namespace PlongeeVR
 {
@@ -13,15 +14,22 @@ namespace PlongeeVR
 
         const float BreathHoldSeconds = 25f;
         const float SurfaceDepth = 0.4f;
+        const float MessageSeconds = 10f;
         static readonly int ColorId = Shader.PropertyToID("_Color");
 
         MaterialPropertyBlock block;
         float fade = 1f, fadeTarget, noAirTimer, surfaceTimer;
         bool ended;
+        UnderwaterEnvironment environment;
+        DiveNotice notice;
+        string dpMessage;
+        float dpMessageLeft;
 
         public bool Ended => ended;
         /// <summary>Numéro de la plongée lancée par le directeur de plongée ; 0 en solo.</summary>
         public int DpSession { get; private set; }
+        /// <summary>Dernier message du DP affiché : la console sait ainsi qu'il est arrivé.</summary>
+        public int DpMessageId { get; private set; }
         /// <summary>Titre et conseil de l'écran de fin, vides pendant la plongée.</summary>
         public string EndTitle { get; private set; } = "";
         public string EndAdvice { get; private set; } = "";
@@ -30,12 +38,19 @@ namespace PlongeeVR
         {
             block = new MaterialPropertyBlock();
             message.text = "";
+            environment = FindFirstObjectByType<UnderwaterEnvironment>();
+            notice = FindFirstObjectByType<DiveNotice>();
             ApplyFade();
         }
 
         void Update()
         {
             UpdateFade();
+            if (dpMessageLeft > 0f && notice != null)
+            {
+                dpMessageLeft -= Time.deltaTime;
+                notice.Request(dpMessage, 3);
+            }
 
             if (diver.Controls.Restart.WasPressedThisFrame() && ended) { Restart(); return; }
             if (ended) return;
@@ -59,6 +74,7 @@ namespace PlongeeVR
         /// </summary>
         public void Apply(DpOrders orders)
         {
+            ShowMessage(orders);
             if (orders.phase != "dive") return;
             if (orders.session != DpSession)
             {
@@ -66,7 +82,20 @@ namespace PlongeeVR
                 diver.Settings = orders.ToSettings();
                 Restart();
             }
-            else diver.Settings.RestingLitresPerMinute = orders.ToSettings().RestingLitresPerMinute;
+            orders.ApplyLive(diver.Settings);
+            if (orders.visib > 0f && environment != null) environment.SetVisibility(orders.visib);
+        }
+
+        /// <summary>Message du DP : affiché devant les yeux, avec un bip et une vibration. Les répétitions sont ignorées.</summary>
+        void ShowMessage(DpOrders orders)
+        {
+            if (orders.msgId <= 0 || orders.msgId == DpMessageId || string.IsNullOrWhiteSpace(orders.msg)) return;
+            DpMessageId = orders.msgId;
+            // « < » ouvrirait une balise de mise en forme.
+            dpMessage = "<size=85%><margin=1em><color=#FFD166><b>DP</b></color>  " + orders.msg.Replace('<', '‹');
+            dpMessageLeft = MessageSeconds;
+            computer.beeper.Play();
+            DiverController.Vibrate(XRNode.LeftHand, 0.5f, 0.3f);
         }
 
         void End(string title, string advice)

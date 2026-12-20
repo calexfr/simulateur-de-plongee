@@ -253,7 +253,7 @@ namespace PlongeeVR
             Num("effort", diver.Effort, 2); Num("lpm", diver.SurfaceLitresPerMinute, 1); Int("breaths", breathing.Exhales);
             Bool("inflating", diver.Inflating); Bool("venting", diver.Venting); Num("purge", diver.PurgeEfficiency, 2);
             Bool("lamp", diver.LampOn); Bool("active", diver.Active);
-            Int("session", session.DpSession);
+            Int("session", session.DpSession); Int("msgId", session.DpMessageId);
             Bool("ended", session.Ended); Str("endTitle", session.EndTitle); Str("endAdvice", session.EndAdvice);
             Num("x", h.x, 2); Num("y", h.y, 2); Num("z", h.z, 2);
             Num("fx", f.x, 3); Num("fy", f.y, 3); Num("fz", f.z, 3);

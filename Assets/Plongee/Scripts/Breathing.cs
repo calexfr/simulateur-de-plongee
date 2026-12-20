@@ -32,7 +32,7 @@ namespace PlongeeVR
                 return;
             }
 
-            float period = Mathf.Lerp(5.5f, 3f, diver.Effort);
+            float period = Mathf.Lerp(5.5f, 3f, diver.Effort) * Mathf.Lerp(1f, 0.6f, diver.Settings.Breathless);
             phase = Mathf.Repeat(phase + Time.deltaTime / period, 1f);
 
             float fill;

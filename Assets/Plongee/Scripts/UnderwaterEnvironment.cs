@@ -22,9 +22,17 @@ namespace PlongeeVR
         static readonly int LampDirId = Shader.PropertyToID("_DiveLampDir");
         static readonly int EyeShadowId = Shader.PropertyToID("_DiveEyeShadow");
 
-        float eyeShadow;
+        float eyeShadow, targetTurbidity;
 
-        void LateUpdate() => Apply();
+        /// <summary>Visibilité voulue par le directeur de plongée, en mètres ; l'eau change en quelques secondes.</summary>
+        public void SetVisibility(float metres)
+            => targetTurbidity = Mathf.Clamp(Mathf.Pow(35f / Mathf.Max(1f, metres), 0.45f), 0.4f, 3f);
+
+        void LateUpdate()
+        {
+            if (Application.isPlaying && targetTurbidity > 0f) turbidity = Mathf.MoveTowards(turbidity, targetTurbidity, Time.deltaTime * 0.3f);
+            Apply();
+        }
         void OnEnable() => Apply();
         void OnValidate() => Apply();
 

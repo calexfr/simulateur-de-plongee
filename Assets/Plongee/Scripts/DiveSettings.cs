@@ -20,6 +20,10 @@ namespace PlongeeVR
         public float MaxDepth, MaxMinutes, HalfBar, MaxAscentMinutes;
         /// <summary>Consommation au repos, en litres par minute ramenés en surface.</summary>
         public float RestingLitresPerMinute = 16f;
+        /// <summary>Courant, en m/s dans le repère du site.</summary>
+        public Vector3 Current;
+        /// <summary>Essoufflement ou panique, de 0 à 1 : la respiration s'accélère.</summary>
+        public float Breathless;
     }
 
     /// <summary>Consignes envoyées par la console Simudive à ce casque (paquet UDP « dp », répété chaque seconde).</summary>
@@ -31,7 +35,12 @@ namespace PlongeeVR
         public float profMax, dureeMax, miPression, reserve, dtrMax;
         public float rho, fixe, combiLitres, bloc, pression, fO2, ppo2, pmu, gfL, gfH;
         public bool etanche;
-        public float sac, essouf, panique, courant, tEau;
+        public float sac, essouf, panique, courant, tEau, visib;
+        public int msgId;
+        public string msg;
+
+        // Vitesse du courant nul, faible, moyen et fort ; à fond de palmes le plongeur avance à environ 0,85 m/s.
+        static readonly float[] CurrentSpeeds = { 0f, 0.12f, 0.25f, 0.45f };
 
         /// <summary>Renvoie null si le paquet n'est pas une consigne valable pour ce casque.</summary>
         public static DpOrders Parse(string json, string ownId)
@@ -46,6 +55,15 @@ namespace PlongeeVR
                 && o.fO2 >= 0.16f && o.fO2 <= 1f && o.gfL > 0f && o.gfL <= 1f && o.gfH > 0f && o.gfH <= 1f
                 && o.combiLitres >= 0f && o.combiLitres <= 40f && Mathf.Abs(o.fixe) <= 60f;
             return sane ? o : null;
+        }
+
+        /// <summary>Variables que le DP peut changer pendant la plongée.</summary>
+        public void ApplyLive(DiveSettings s)
+        {
+            s.RestingLitresPerMinute = Mathf.Clamp(sac, 8f, 60f);
+            s.WaterCelsius = tEau;
+            s.Current = Vector3.forward * CurrentSpeeds[Mathf.Clamp(Mathf.RoundToInt(courant), 0, CurrentSpeeds.Length - 1)];
+            s.Breathless = Mathf.Clamp01(Mathf.Max(essouf, panique * 0.7f) / 100f);
         }
 
         public DiveSettings ToSettings() => new DiveSettings

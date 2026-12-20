@@ -5,9 +5,14 @@
    (décompression, alarmes, journal, débriefing). Chargé avant le script principal de simudiveVR.html. */
 window.SimudiveVR = (() => {
   const OFFLINE_MS = 4000;           // sans nouvelles au-delà : casque hors ligne
+  const LIVE = ['e_courant', 'e_visib', 'e_tEau']; // réglages que le DP peut changer pendant la plongée
+  const MSG_MS = 20000;              // un message part dans les consignes pendant ce temps, puis s'efface
+  const PRESETS = ['Tout va bien ?', 'Vérifiez votre air', 'Restez près de votre binôme', 'Ralentissez la remontée', 'Faites demi-tour', 'Remontez à 5 m : palier', 'Remontez doucement, fin de plongée'];
   const NEAR = 5, FAR = 10;          // distance du binôme (m) : ensemble, s'éloigne, séparé
   const headsets = new Map();        // id -> {p: dernier paquet, seen, name}
   const slots = [null, null];        // id du casque suivi par P1 et P2
+  const messages = [null, null];     // dernier message envoyé à chaque plongeur : {id, text, at, shown}
+  let messageId = 0;
   let api = null, linkOk = false, t0 = 0;
   let session = 0, lastOrders = '', pending = false, ordersOk = true; // session : numéro de la plongée lancée par le DP
 
@@ -134,12 +139,28 @@ window.SimudiveVR = (() => {
       // modifiables pendant la plongée
       sac: Math.round((d.sacVoulu || d.sac) * 10) / 10,
       essouf: Math.round(d.vars.essouf), panique: Math.round(d.vars.panique),
-      courant: env.courant, tEau: env.tEau,
+      courant: env.courant, tEau: env.tEau, visib: Math.max(3, Math.min(35, env.visib)),
+      ...currentMessage(d.i),
     };
   }
 
+  /* ---------- messages du DP ---------- */
+  function sendMessage(text, targets) {
+    text = text.trim();
+    if (!text) return;
+    messageId = Math.max(messageId + 1, Math.floor(Date.now() / 1000));
+    for (const i of targets) {
+      messages[i] = { id: messageId, text, at: performance.now(), shown: false };
+      const d = api.divers()[i];
+      if (d && api.state.phase === 'dive') api.logEvent(d, 'message du DP « ' + text + ' »', '');
+    }
+    sendOrders();
+  }
+  const currentMessage = i => { const m = messages[i]; return m && performance.now() - m.at < MSG_MS ? { msgId: m.id, msg: m.text } : {}; };
+
   function sendOrders() {
-    if (!api || !session || pending) return;
+    if (!api || pending) return;
+    if (!session) session = Math.floor(Date.now() / 1000); // avant la première mise à l'eau, seuls les messages comptent
     const casques = {};
     for (const d of api.activeDivers()) if (slots[d.i]) casques[slots[d.i]] = consigne(d);
     const body = JSON.stringify({ casques });
@@ -168,6 +189,33 @@ window.SimudiveVR = (() => {
       box.append(dot, sel, info);
       document.querySelector('#col' + (i + 1) + ' h2').after(box);
     }
+    const list = document.createElement('datalist');
+    list.id = 'vrPresets';
+    list.append(...PRESETS.map(t => new Option(t, t)));
+    document.body.append(list);
+    document.querySelectorAll('.vrlink').forEach((link, i) => {
+      const box = document.createElement('div'), input = document.createElement('input'), info = document.createElement('span');
+      box.className = 'sec vrmsg'; info.className = 'vrinfo';
+      input.maxLength = 80; input.placeholder = 'Message au plongeur ' + (i + 1); input.setAttribute('list', 'vrPresets');
+      const button = (label, targets) => {
+        const b = document.createElement('button');
+        b.className = 'tbtn'; b.textContent = label;
+        b.onclick = () => { sendMessage(input.value, targets()); input.value = ''; };
+        return b;
+      };
+      const one = button('Envoyer', () => [i]), both = button('Aux deux', () => api.activeDivers().map(d => d.i));
+      input.onkeydown = e => { if (e.key === 'Enter') one.click(); };
+      box.append(input, one, both, info);
+      link.after(box);
+    });
+    for (const id of LIVE) {
+      const el = document.getElementById(id);
+      el.addEventListener('change', () => {
+        if (api.state.phase !== 'dive') return;
+        const label = document.querySelector(`label[for="${id}"]`).textContent;
+        api.logEvent(null, 'Imprévu · ' + label + ' : ' + (el.selectedOptions ? el.selectedOptions[0].textContent : el.value), 'yel');
+      });
+    }
     setInterval(refreshUI, 500);
     refreshUI();
   }
@@ -188,8 +236,17 @@ window.SimudiveVR = (() => {
     });
   }
 
+  function refreshMessages() {
+    document.querySelectorAll('.vrmsg').forEach((box, i) => {
+      const m = messages[i], h = headset(i);
+      if (m && h && h.p.msgId === m.id) m.shown = true;
+      box.lastChild.textContent = !m ? '' : m.shown ? '✓ affiché dans le casque' : performance.now() - m.at < MSG_MS ? 'envoi…' : 'non reçu';
+    });
+  }
+
   return {
-    init(hooks) { api = hooks; buildUI(); connect(); setInterval(sendOrders, 500); },
+    LIVE,
+    init(hooks) { api = hooks; buildUI(); connect(); setInterval(sendOrders, 500); setInterval(refreshMessages, 300); },
     start() { t0 = performance.now(); session = Math.floor(Date.now() / 1000); for (const h of headsets.values()) { h.wasOnline = undefined; h.breaths = h.p ? h.p.breaths : 0; } },
     time: () => (performance.now() - t0) / 1000,
     step, distance, distanceColor, NEAR, FAR,

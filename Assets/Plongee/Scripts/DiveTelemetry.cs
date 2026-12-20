@@ -96,7 +96,11 @@ namespace PlongeeVR
                     if (s.Available <= 0) return;
                     EndPoint from = new IPEndPoint(any, 0);
                     int n = s.ReceiveFrom(receiveBuffer, ref from);
-                    if (n > 0) buddies.Handle(Encoding.UTF8.GetString(receiveBuffer, 0, n), id);
+                    if (n <= 0) continue;
+                    string json = Encoding.UTF8.GetString(receiveBuffer, 0, n);
+                    DpOrders orders = DpOrders.Parse(json, id);
+                    if (orders != null) session.Apply(orders);
+                    else buddies.Handle(json, id);
                 }
                 catch (Exception) { return; }
             }
@@ -239,7 +243,7 @@ namespace PlongeeVR
             Str("type", "diver"); Int("v", 1); Str("id", id); Str("device", deviceName); Str("app", Application.version); Int("seq", ++seq);
             Num("time", diver.DiveSeconds, 1);
             Num("depth", diver.Depth, 2); Num("maxDepth", diver.MaxDepth, 2); Num("ascent", diver.AscentRate, 1);
-            Num("tank", s.TankBar, 1); Num("tankStart", DiverState.StartBar, 0); Num("reserve", DiverState.ReserveBar, 0);
+            Num("tank", s.TankBar, 1); Num("tankStart", s.Settings.StartBar, 0); Num("reserve", s.Settings.ReserveBar, 0);
             Num("consumption", computer.Consumption, 2); Int("toReserve", computer.MinutesToReserve);
             Int("noDeco", computer.NoDecoMinutes); Int("stop", computer.StopDepth);
             Bool("tooFast", computer.TooFast); Bool("inSafety", computer.InSafetyZone); Num("safetyLeft", computer.SafetyLeft, 0);
@@ -249,6 +253,7 @@ namespace PlongeeVR
             Num("effort", diver.Effort, 2); Num("lpm", diver.SurfaceLitresPerMinute, 1); Int("breaths", breathing.Exhales);
             Bool("inflating", diver.Inflating); Bool("venting", diver.Venting); Num("purge", diver.PurgeEfficiency, 2);
             Bool("lamp", diver.LampOn); Bool("active", diver.Active);
+            Int("session", session.DpSession);
             Bool("ended", session.Ended); Str("endTitle", session.EndTitle); Str("endAdvice", session.EndAdvice);
             Num("x", h.x, 2); Num("y", h.y, 2); Num("z", h.z, 2);
             Num("fx", f.x, 3); Num("fy", f.y, 3); Num("fz", f.z, 3);

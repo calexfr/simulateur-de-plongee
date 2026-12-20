@@ -58,7 +58,7 @@ namespace PlongeeVR
             if (inSafetyZone) safetyLeft = Mathf.Max(0f, safetyLeft - Time.deltaTime);
 
             // Consommation lissée sur environ 30 s, en bar par minute.
-            float now = diver.SurfaceLitresPerMinute * DiverState.AmbientBar(diver.Depth) / DiverState.TankLitres;
+            float now = diver.SurfaceLitresPerMinute * DiverState.AmbientBar(diver.Depth) / diver.State.Settings.TankLitres;
             consumption = consumption <= 0f ? now : Mathf.Lerp(consumption, now, 1f - Mathf.Exp(-Time.deltaTime / 30f));
 
             beepTimer -= Time.deltaTime;
@@ -71,14 +71,15 @@ namespace PlongeeVR
         void Refresh(bool inSafetyZone)
         {
             float bar = diver.State.TankBar;
-            int stop = diver.Deco.StopDepth();
-            int noDeco = Mathf.FloorToInt((float)diver.Deco.NoStopMinutes(DiverState.AmbientBar(diver.Depth)));
+            DiveSettings settings = diver.State.Settings;
+            int stop = diver.Deco.FirstStopDepth;
+            int noDeco = Mathf.FloorToInt((float)diver.Deco.NoStop);
             bool tooFast = diver.AscentRate > MaxAscentRate && diver.Depth > 1f;
             NoDecoMinutes = noDeco;
             StopDepth = stop;
             TooFast = tooFast;
-            MinutesToReserve = Mathf.Clamp(Mathf.FloorToInt((bar - DiverState.ReserveBar) / Mathf.Max(consumption, 0.1f)), 0, 99);
-            Color tankColor = bar <= DiverState.ReserveBar ? Red : bar <= 100f ? Yellow : Green;
+            MinutesToReserve = Mathf.Clamp(Mathf.FloorToInt((bar - settings.ReserveBar) / Mathf.Max(consumption, 0.1f)), 0, 99);
+            Color tankColor = bar <= settings.ReserveBar ? Red : bar <= (settings.HalfBar > 0f ? settings.HalfBar : 100f) ? Yellow : Green;
 
             depthText.SetText("{0:1}<size=45%>m</size>", diver.Depth);
             maxText.SetText("{0:1}<size=55%>m</size>", diver.MaxDepth);
@@ -86,7 +87,7 @@ namespace PlongeeVR
             timeText.SetText("{0}:", seconds / 60);
             secondsText.SetText("{0:00}", seconds % 60);
             tankText.SetText("{0:0}", bar);
-            tankText.color = bar <= DiverState.ReserveBar ? Red : White;
+            tankText.color = bar <= settings.ReserveBar ? Red : White;
             ttrText.SetText("{0}:", MinutesToReserve);
 
             if (stop > 0)
@@ -106,12 +107,12 @@ namespace PlongeeVR
             SetBar(ascentBar, ascent, tooFast ? Red : Violet);
             float load = stop > 0 ? 1f : 1f - noDeco / 99f;
             SetBar(nitrogenBar, Mathf.Max(0.04f, load), stop > 0 ? Red : noDeco <= 5 ? Yellow : Green);
-            SetBar(tankBar, bar / DiverState.StartBar, tankColor);
+            SetBar(tankBar, bar / settings.StartBar, tankColor);
 
             if (bar <= 0f) Alert("PANNE D'AIR", Red, true, 3);
             else if (tooFast) Alert("REMONTÉE TROP RAPIDE", Red, true, 3);
             else if (stop > 0 && diver.Depth < stop - 0.5f) Alert($"REDESCENDRE À {stop} m", Red, true, 3);
-            else if (bar <= DiverState.ReserveBar) Alert("RÉSERVE : REMONTER", Red, false, 2);
+            else if (bar <= settings.ReserveBar) Alert("RÉSERVE : REMONTER", Red, false, 2);
             else if (inSafetyZone && safetyLeft > 0f)
                 Alert($"PALIER SÉCURITÉ  {Mathf.FloorToInt(safetyLeft / 60f)}:{Mathf.FloorToInt(safetyLeft % 60f):00}", new Color(0.05f, 0.45f, 0.2f), false, 1);
             else

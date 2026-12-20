@@ -5,29 +5,38 @@ namespace PlongeeVR
     /// <summary>Physique du plongeur : pression, air de la bouteille, gilet et flottabilité. Sans dépendance à Unity.</summary>
     public sealed class DiverState
     {
-        public const float TankLitres = 12f;
-        public const float StartBar = 200f;
-        public const float ReserveBar = 50f;
         public const float BcdMaxLitres = 16f;
         const float AirKgPerLitre = 0.00122f;
-        const float SuitGasLitres = 5.5f;
-        const float LeadKg = 3.5f;
         const float InflateLitresPerSecond = 1.2f;
         const float DeflateLitresPerSecond = 2.0f;
 
-        public float TankBar { get; private set; } = StartBar;
+        /// <summary>Réglages de cette plongée : ceux du jeu solo, ou ceux du directeur de plongée.</summary>
+        public DiveSettings Settings { get; }
+        public float TankBar { get; private set; }
         /// <summary>Gaz contenu dans le gilet, en litres ramenés à la pression de surface.</summary>
         public float BcdSurfaceLitres { get; private set; }
+
+        public DiverState(DiveSettings settings = null)
+        {
+            Settings = settings ?? new DiveSettings();
+            TankBar = Settings.StartBar;
+        }
 
         public static float AmbientBar(float depth) => 1f + Math.Max(0f, depth) / 10f;
         public float BcdLitres(float depth) => BcdSurfaceLitres / AmbientBar(depth);
 
+        /// <summary>Volume de la combinaison : le néoprène s'écrase, l'étanche est en partie regonflée par le plongeur.</summary>
+        float SuitLitres(float depth)
+        {
+            float squeezed = 1f / AmbientBar(depth);
+            return Settings.SuitLitres * (Settings.DrySuit ? 0.5f + 0.5f * squeezed : squeezed);
+        }
+
         /// <summary>Flottabilité nette en kg (positive = monte).</summary>
         public float NetBuoyancyKg(float depth, float lungLitres)
         {
-            float suit = SuitGasLitres / AmbientBar(depth);
-            float airMass = TankBar * TankLitres * AirKgPerLitre;
-            return suit + BcdLitres(depth) + lungLitres - airMass - LeadKg;
+            float airMass = TankBar * Settings.TankLitres * AirKgPerLitre;
+            return Settings.WaterDensity * (SuitLitres(depth) + BcdLitres(depth) + lungLitres) - airMass + Settings.FixedKg;
         }
 
         /// <summary>Retire de la bouteille l'air respiré. Le même volume pulmonaire coûte plus cher en profondeur.</summary>
@@ -58,11 +67,12 @@ namespace PlongeeVR
         public void TrimNeutral(float depth, float biasKg = 0f)
         {
             BcdSurfaceLitres = 0f;
-            BcdSurfaceLitres = Math.Max(0f, -NetBuoyancyKg(depth, 0f) + biasKg) * AmbientBar(depth);
+            float litres = Math.Max(0f, -NetBuoyancyKg(depth, 0f) + biasKg) / Settings.WaterDensity;
+            BcdSurfaceLitres = Math.Min(litres, BcdMaxLitres) * AmbientBar(depth);
         }
 
-        public void Refill() => TankBar = StartBar;
+        public void Refill() => TankBar = Settings.StartBar;
 
-        void Take(float surfaceLitres) => TankBar = Math.Max(0f, TankBar - surfaceLitres / TankLitres);
+        void Take(float surfaceLitres) => TankBar = Math.Max(0f, TankBar - surfaceLitres / Settings.TankLitres);
     }
 }

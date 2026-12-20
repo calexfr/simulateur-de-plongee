@@ -34,11 +34,12 @@ namespace PlongeeVR
         public Vector2 areaMax = new Vector2(42f, 118f);
 
         const float EffectiveMass = 150f;
-        const float RestingLitresPerMinute = 16f;
         const float EffortLitresPerMinute = 22f;
         const float HighestHead = -0.15f;
 
         public DiveInput Controls { get; private set; }
+        /// <summary>Réglages de la prochaine plongée : jeu solo par défaut, ou ceux du directeur de plongée.</summary>
+        public DiveSettings Settings { get; set; } = new DiveSettings();
         public DiverState State { get; private set; }
         public DecoModel Deco { get; private set; }
         public float Depth { get; private set; }
@@ -48,7 +49,7 @@ namespace PlongeeVR
         public float AscentRate { get; private set; }
         public float Effort { get; private set; }
         public float LungLitres { get; set; }
-        public float SurfaceLitresPerMinute => RestingLitresPerMinute + EffortLitresPerMinute * Effort;
+        public float SurfaceLitresPerMinute => Settings.RestingLitresPerMinute + EffortLitresPerMinute * Effort;
         public bool LampOn { get; private set; }
         /// <summary>Vrai pendant que le gilet évacue de l'air.</summary>
         public bool Venting { get; private set; }
@@ -70,7 +71,7 @@ namespace PlongeeVR
         Quaternion startRotation;
         Vector3 lastLeft, lastRight, leftVelocity, rightVelocity;
         bool turnReady = true;
-        float hapticTimer, holdY;
+        float hapticTimer, holdY, planTimer;
 
         void Awake()
         {
@@ -96,12 +97,13 @@ namespace PlongeeVR
             body.enabled = false;
             transform.SetPositionAndRotation(startPosition, startRotation);
             body.enabled = true;
-            State = new DiverState();
-            Deco = new DecoModel();
+            State = new DiverState(Settings);
+            Deco = new DecoModel(Settings);
             Depth = MaxDepth = Mathf.Max(0f, -startPosition.y);
             // Gilet en équilibre à la profondeur de départ ; près de la surface cet équilibre est instable
             // (l'air se dilate en montant) : le plongeur est donc tenu à sa profondeur jusqu'à son premier geste.
             State.TrimNeutral(Depth, startTrimKg);
+            Deco.Plan(Depth);
             HoldingStart = true;
             holdY = transform.position.y;
             DiveSeconds = AscentRate = Effort = 0f;
@@ -142,7 +144,9 @@ namespace PlongeeVR
 
             State.VentOverpressure(Depth);
             State.Breathe(SurfaceLitresPerMinute, Depth, dt);
-            Deco.Step(DiverState.AmbientBar(Depth), dt / 60.0);
+            Deco.Step(Depth, dt / 60.0);
+            planTimer -= dt;
+            if (planTimer <= 0f) { planTimer = 1f; Deco.Plan(Depth); }
             DiveSeconds += dt;
         }
 

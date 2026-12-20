@@ -20,6 +20,8 @@ namespace PlongeeVR
         bool ended;
 
         public bool Ended => ended;
+        /// <summary>Numéro de la plongée lancée par le directeur de plongée ; 0 en solo.</summary>
+        public int DpSession { get; private set; }
         /// <summary>Titre et conseil de l'écran de fin, vides pendant la plongée.</summary>
         public string EndTitle { get; private set; } = "";
         public string EndAdvice { get; private set; } = "";
@@ -46,9 +48,25 @@ namespace PlongeeVR
             surfaceTimer = atSurface ? surfaceTimer + Time.deltaTime : 0f;
             if (surfaceTimer > 3f)
             {
-                int stop = diver.Deco.StopDepth();
+                int stop = diver.Deco.FirstStopDepth;
                 End("Retour en surface", stop > 0 ? $"Attention : palier à {stop} m non effectué !" : "Belle plongée !");
             }
+        }
+
+        /// <summary>
+        /// Consignes de la console, répétées chaque seconde. Une nouvelle plongée du DP applique ses réglages et
+        /// ramène le plongeur au départ ; ensuite seules les variables modifiables en plongée suivent.
+        /// </summary>
+        public void Apply(DpOrders orders)
+        {
+            if (orders.phase != "dive") return;
+            if (orders.session != DpSession)
+            {
+                DpSession = orders.session;
+                diver.Settings = orders.ToSettings();
+                Restart();
+            }
+            else diver.Settings.RestingLitresPerMinute = orders.ToSettings().RestingLitresPerMinute;
         }
 
         void End(string title, string advice)

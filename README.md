@@ -1,13 +1,63 @@
-# Simulateur de plongée
+# Simudive VR
 
-Simulateur de plongée sous-marine avec bouteille, en réalité virtuelle, pour **Meta Quest 2**.
-Réalisé avec Unity 6 (6000.3.26f1), URP et OpenXR.
+**Deux plongeurs dans des casques Meta Quest, un directeur de plongée (DP) sur un ordinateur.**
 
-![Inflateur à gauche, ordinateur à droite](docs/inflateur-ordinateur.jpg)
+Simudive VR relie deux projets :
+
+- le **simulateur de plongée en réalité virtuelle** de **Fabrice Meuzeret**, qui fait tout ce qu'on voit et vit
+  dans le casque : [meuzer01/simulateur-de-plongee](https://github.com/meuzer01/simulateur-de-plongee) ;
+- **[Simudive](https://simudive.com)**, le simulateur pédagogique d'Alexandre, qui devient ici la **console du DP**.
+
+Réalisé avec Unity 6 (6000.3.26f1), URP et OpenXR. Essayé sur Meta Quest 2.
+
+![Dans le casque : la jauge de stab à gauche, l'ordinateur au poignet droit](docs/casque-jauge-ordinateur.jpg)
 
 > ⚠️ C'est un jeu. Les calculs de paliers ne doivent **jamais** servir à préparer une vraie plongée.
 
-## Ce qu'on peut faire
+## Le principe : un DP et deux élèves
+
+Les deux élèves plongent avec un casque. Le DP reste en surface, devant son ordinateur : il prépare la plongée,
+surveille les deux plongeurs, leur envoie des conseils et crée des imprévus.
+Sans la console, le jeu fonctionne normalement en solo.
+
+### La console du directeur de plongée
+
+![La console du directeur de plongée](docs/console-dp.jpg)
+
+- **Avant la mise à l'eau**, le DP règle la plongée : profondeur et durée maximales, mi-pression, réserve, eau douce
+  ou salée, puis pour chaque plongeur le bloc, le gaz, le lest, la combinaison et les facteurs de gradient.
+  Ces réglages ne changent plus pendant la plongée.
+- **Pendant la plongée**, il peut créer des imprévus : courant, visibilité, température de l'eau, fatigue, froid,
+  essoufflement et panique, qui augmentent la consommation d'air.
+- Il **suit les deux plongeurs** : position, distance entre eux, ordinateur, stab et alarmes.
+- Il leur **envoie des messages**, qui s'affichent devant leurs yeux avec un bip et une vibration.
+- Il peut **couper l'aide à la stabilisation** (bouton *Aide stab*).
+- À la fin, la console affiche un **débriefing** de la plongée.
+
+### Ce qui change dans le casque
+
+- **L'ordinateur du poignet** affiche les mêmes infos et les mêmes alarmes que celui de Simudive. Il est tourné vers
+  l'intérieur du poignet, pour se lire sans tordre le bras.
+- **Une jauge de stab**, à gauche du champ de vision, montre l'air du gilet, la flottabilité et la vitesse verticale.
+- **X gonfle et Y purge.** La purge est douce par petits appuis et rapide quand on maintient le bouton.
+- **L'aide à la stabilisation**, active par défaut, aide à rester en place près de l'équilibre.
+  Un clic sur le stick gauche la coupe ou la remet.
+- **Vitesse de remontée** : l'alarme se déclenche au-dessus de 10 m/min jusqu'à 5 m, puis de 5 m/min jusqu'à la surface
+  (15 m/min au-delà de 30 m, 20 m/min au-delà de 50 m).
+
+### Lancer une plongée avec le DP
+
+1. Mettre l'ordinateur et les casques **sur le même Wi-Fi**, avec **Python 3** installé sur l'ordinateur.
+2. Démarrer le serveur : double-clic sur `Serveur/Lancer Simudive VR.bat` (Windows)
+   ou sur `Serveur/Lancer le suivi.command` (Mac).
+3. Ouvrir la console : `http://localhost:8080/simudiveVR.html` (sous Windows, elle s'ouvre toute seule).
+   Elle ne commande les casques que depuis l'ordinateur où tourne le serveur.
+4. Lancer le jeu dans chaque casque, puis choisir dans la console le casque de chaque plongeur.
+5. Régler la plongée et cliquer sur **Mise à l'eau**.
+
+Les détails du Wi-Fi, du serveur et du dépannage sont [plus bas](#jouer-à-deux-et-suivre-la-plongée-sur-un-ordinateur).
+
+## Ce qu'on peut faire sous l'eau
 
 - Descendre le long d'un mouillage jusqu'à environ 20 m, longer un tombant de 280 m et rejoindre une épave.
 - Se glisser dans une arche au pied du tombant : un tunnel de 5,5 m, sombre, habité par un banc de petits poissons.
@@ -55,21 +105,22 @@ Depuis la version 0.5, plusieurs casques peuvent plonger ensemble, et un ordinat
 ### Comment ça marche
 
 ```
-   🥽 Casque A ──┐                                   ┌──► 💻 page de suivi sur le Mac
+   🥽 Casque A ──┐                                   ┌──► 💻 console du DP et page de suivi
                  │      📶 le même Wi-Fi             │      (http://localhost:8080)
                  ├────── (par exemple le partage ────┤
                  │      de connexion d'un téléphone) │
    🥽 Casque B ──┘               │                   └──► 📱 ou une tablette sur le même Wi-Fi
                                  ▼
-                    💻 Mac : Serveur/serveur.py
+                    💻 PC ou Mac : Serveur/serveur.py
                     reçoit les casques, relaie chacun vers l'autre,
                     sert la page de suivi
 ```
 
 1. Chaque casque envoie 5 fois par seconde sa position et les infos de son ordinateur de plongée.
-2. Le **serveur**, un petit programme Python qui tourne sur le Mac, reçoit ces infos et les affiche sur la page.
+2. Le **serveur**, un petit programme Python qui tourne sur l'ordinateur, reçoit ces infos et les affiche sur la page.
 3. Il **renvoie aussi à chaque casque la position des autres** : c'est ainsi que les joueurs se voient,
    même quand le Wi-Fi empêche les casques de se parler directement.
+4. Il transmet chaque seconde aux casques les **réglages et les messages du DP**.
 
 **Sans serveur, le jeu marche normalement en solo.** Le casque continue d'envoyer ses infos ; si personne
 ne les reçoit, elles se perdent sans gêner la plongée. Même sans aucun Wi-Fi, le jeu fonctionne.
@@ -78,7 +129,7 @@ pour être sûr que les joueurs se voient, **laisser le serveur tourner**.
 
 ### 1. Mettre tout le monde sur le même Wi-Fi
 
-C'est **la condition indispensable** : le Mac et tous les casques doivent être connectés **au même réseau Wi-Fi**.
+C'est **la condition indispensable** : l'ordinateur et tous les casques doivent être connectés **au même réseau Wi-Fi**.
 Les paquets des casques ne voyagent que sur ce réseau local ; ils ne passent pas par Internet.
 
 ⚠️ Les Wi-Fi d'école, d'université (**eduroam**), d'hôtel ou les Wi-Fi publics **isolent les appareils**
@@ -89,7 +140,7 @@ La solution la plus simple est le **partage de connexion d'un téléphone** :
 1. Sur le téléphone, activer le partage de connexion :
    - **iPhone** : *Réglages > Partage de connexion > Autoriser d'autres utilisateurs* (garder cet écran ouvert le temps que les appareils se connectent) ;
    - **Android** : *Paramètres > Réseau > Point d'accès Wi-Fi*.
-2. Connecter **le Mac** à ce Wi-Fi.
+2. Connecter **l'ordinateur** à ce Wi-Fi.
 3. Dans **chaque casque** : *Paramètres rapides > Wi-Fi*, choisir le Wi-Fi du téléphone.
    Si le casque revient tout seul sur un autre Wi-Fi (eduroam par exemple), **oublier** ce réseau dans la liste.
 
@@ -100,23 +151,34 @@ appareils que l'IPv6 : le jeu et le serveur s'en occupent tout seuls, il n'y a r
 
 Le serveur n'a besoin que de **Python 3**, sans aucune bibliothèque à installer.
 
+**Sur Windows :**
+
+1. Installer Python 3 depuis [python.org](https://www.python.org/downloads/).
+2. **Double-cliquer sur `Serveur/Lancer Simudive VR.bat`** : le serveur démarre et la console du DP s'ouvre.
+   - Si Windows affiche un avertissement : *Informations complémentaires*, puis *Exécuter quand même*.
+   - Si le pare-feu pose la question, autoriser Python sur les **réseaux privés**. Sinon, les casques ne sont pas vus.
+3. Laisser la fenêtre noire ouverte pendant toute la séance : la fermer arrête le serveur.
+
+**Sur Mac :**
+
 1. Vérifier que Python 3 est présent : dans le Terminal, `python3 --version`.
    S'il manque, macOS propose de l'installer ; sinon, le télécharger sur [python.org](https://www.python.org/downloads/).
 2. **Double-cliquer sur `Serveur/Lancer le suivi.command`.** Une fenêtre de Terminal s'ouvre, puis la page
-   de suivi s'ouvre dans le navigateur sur `http://localhost:8080`.
+   de suivi s'ouvre dans le navigateur sur `http://localhost:8080`. La console du DP est sur
+   `http://localhost:8080/simudiveVR.html`.
    - La première fois, macOS peut refuser d'ouvrir le fichier : clic droit dessus, puis **Ouvrir**.
    - Si macOS demande d'autoriser les connexions entrantes pour Python, répondre **Autoriser**.
 3. **Laisser la fenêtre du Terminal ouverte** pendant toute la séance : la fermer arrête le serveur.
    Elle affiche aussi l'adresse à ouvrir depuis une tablette ou un téléphone du même Wi-Fi.
 4. Pour arrêter : `Ctrl + C` dans le Terminal, ou fermer la fenêtre.
 
-Sur Windows ou Linux : `python3 Serveur/serveur.py` depuis le dossier du projet.
+Sur Linux : `python3 Serveur/serveur.py` depuis le dossier du projet.
 Le serveur utilise le port **8080** pour la page et le port **47810** (UDP) pour les casques.
 
 ### 3. Lancer la plongée à deux
 
 1. Installer la même version du jeu sur les deux casques (voir *Installer sur un casque* plus bas).
-2. Vérifier que les deux casques et le Mac sont sur le même Wi-Fi, et que le serveur tourne.
+2. Vérifier que les deux casques et l'ordinateur sont sur le même Wi-Fi, et que le serveur tourne.
 3. **Deux personnes mettent chacune un casque**, puis lancent **Plongee VR** depuis la Bibliothèque
    (rubrique *Sources inconnues*).
    - Les deux casques doivent être **portés en même temps** : un Quest met le jeu en pause dès qu'on l'enlève de la tête.
@@ -143,11 +205,11 @@ Avec plus de deux casques, cliquer sur un nom en haut de la page l'affiche dans 
 
 | Ce qu'on constate | Cause probable et solution |
 |---|---|
-| La page reste sur « En attente d'un casque » | Le casque n'est pas sur le même Wi-Fi que le Mac, ou ce Wi-Fi isole les appareils (eduroam…). Passer par le partage de connexion d'un téléphone. |
+| La page reste sur « En attente d'un casque » | Le casque n'est pas sur le même Wi-Fi que l'ordinateur, ou ce Wi-Fi isole les appareils (eduroam…). Passer par le partage de connexion d'un téléphone. Sous Windows, vérifier que Python est autorisé dans le pare-feu. |
 | Un plongeur est marqué « hors ligne » | Son casque n'envoie plus rien : il a été retiré de la tête (jeu en pause), le jeu est fermé ou le Wi-Fi a changé. |
 | Les joueurs ne se voient pas dans les casques | Les deux casques doivent être portés en même temps, et le serveur doit tourner. Vérifier sur la page que les deux sont « en direct ». |
 | Pas de son dans le casque | Le jeu a été lancé à distance : le quitter puis le relancer depuis la Bibliothèque. |
-| « Serveur injoignable » en haut de la page | Le serveur a été arrêté : relancer `Lancer le suivi.command`. |
+| « Serveur injoignable » en haut de la page | Le serveur a été arrêté : relancer `Lancer Simudive VR.bat` (Windows) ou `Lancer le suivi.command` (Mac). |
 | La page ne s'ouvre pas : port déjà utilisé | Un serveur tourne déjà : le lanceur ouvre alors simplement la page. |
 
 ### Détails techniques
@@ -156,7 +218,9 @@ Avec plus de deux casques, cliquer sur un nom en haut de la page l'affiche dans 
   et en IPv6 vers « tous les appareils du réseau » (`ff02::1`).
 - Les casques écoutent sur ce même port. Le serveur relaie chaque paquet vers les autres casques, à l'adresse d'où ils écrivent.
 - La page reçoit les mises à jour en direct (*Server-Sent Events*). Les noms donnés aux casques sont gardés dans `Serveur/noms.json`.
-- Code côté casque : `DiveTelemetry.cs` (envoi et réception), `BuddyManager.cs` et `RemoteDiver.cs` (les autres plongeurs).
+- Code côté casque : `DiveTelemetry.cs` (envoi et réception), `BuddyManager.cs` et `RemoteDiver.cs` (les autres plongeurs),
+  `DiveSettings.cs` (réglages du DP), `DiveComputer.cs` (ordinateur) et `StabGauge.cs` (jauge de stab).
+- Code de la console : `Serveur/web/simudiveVR.html` (Simudive) et `Serveur/web/simudive-vr.js` (liaison avec les casques).
 
 ## Ouvrir le projet
 
@@ -181,7 +245,7 @@ Avec plus de deux casques, cliquer sur un nom en haut de la page l'affiche dans 
 | `Assets/Plongee/Shaders` | Eau, brume, surface, caustiques |
 | `Assets/Plongee/Generated` | Maillages et matériaux générés |
 | `AgentScripts/BuildWorld.cs` | Script qui génère tout le décor et la scène |
-| `Serveur` | Serveur de suivi (Python), page web et lanceur `Lancer le suivi.command` |
+| `Serveur` | Serveur (Python), console du DP, page de suivi et lanceurs Windows et Mac |
 | `docs` | Images du README |
 
 ⚠️ Relancer `BuildWorld.cs` **écrase** les modifications faites à la main dans la scène.

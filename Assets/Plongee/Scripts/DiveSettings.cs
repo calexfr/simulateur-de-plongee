@@ -13,7 +13,7 @@ namespace PlongeeVR
         /// <summary>Volume de la combinaison en surface, en litres.</summary>
         public float SuitLitres = 5.5f;
         public bool DrySuit;
-        public float WaterDensity = 1f;
+        public float WaterDensity = 1f, WaterCelsius = 18f;
         // Gaz et décompression
         public float O2 = 0.21f, MaxPpO2 = 1.4f, ModMetres = 56.6f, GfLow = 0.85f, GfHigh = 0.85f;
         // Plongée prévue par le DP ; 0 = aucune limite annoncée (solo)
@@ -51,7 +51,7 @@ namespace PlongeeVR
         public DiveSettings ToSettings() => new DiveSettings
         {
             TankLitres = bloc, StartBar = pression, ReserveBar = reserve,
-            FixedKg = fixe, SuitLitres = combiLitres, DrySuit = etanche, WaterDensity = rho,
+            FixedKg = fixe, SuitLitres = combiLitres, DrySuit = etanche, WaterDensity = rho, WaterCelsius = tEau,
             O2 = fO2, MaxPpO2 = ppo2, ModMetres = pmu, GfLow = gfL, GfHigh = gfH,
             MaxDepth = profMax, MaxMinutes = dureeMax, HalfBar = miPression, MaxAscentMinutes = dtrMax,
             RestingLitresPerMinute = Mathf.Clamp(sac, 8f, 60f),

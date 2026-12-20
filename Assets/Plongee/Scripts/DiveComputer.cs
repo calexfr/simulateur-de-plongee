@@ -17,8 +17,8 @@ namespace PlongeeVR
         public Renderer ascentBar, nitrogenBar, tankBar, alertBand;
         public AudioSource beeper;
 
-        /// <summary>Rotation autour de l'avant-bras, vers le pouce : l'écran se lit sans trop tourner le bras.</summary>
-        public const float InwardDegrees = 50f;
+        /// <summary>Rotation autour de l'avant-bras, vers l'intérieur du poignet : l'écran se lit manette tenue pouce en haut.</summary>
+        public const float InwardDegrees = 120f;
 
         const float SafetyStopSeconds = 180f;
         const float SoloMaxAscentRate = 12f;

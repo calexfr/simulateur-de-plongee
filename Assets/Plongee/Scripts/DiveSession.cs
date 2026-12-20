@@ -23,7 +23,7 @@ namespace PlongeeVR
         UnderwaterEnvironment environment;
         DiveNotice notice;
         string dpMessage;
-        float dpMessageLeft;
+        float dpMessageLeft, aidNoticeLeft;
 
         public bool Ended => ended;
         /// <summary>Numéro de la plongée lancée par le directeur de plongée ; 0 en solo.</summary>
@@ -51,6 +51,18 @@ namespace PlongeeVR
             {
                 dpMessageLeft -= Time.deltaTime;
                 notice.Request(dpMessage, 3);
+            }
+
+            if (diver.Controls.Aid.WasPressedThisFrame())
+            {
+                diver.StabAid = !diver.StabAid;
+                aidNoticeLeft = 2.5f;
+            }
+            if (aidNoticeLeft > 0f && notice != null)
+            {
+                aidNoticeLeft -= Time.deltaTime;
+                notice.Request(!diver.Settings.StabAid ? "<b>Aide stab</b>\n<size=78%>coupée par le DP</size>"
+                    : diver.StabAid ? "<b>Aide stab</b>\n<size=78%>activée</size>" : "<b>Aide stab</b>\n<size=78%>coupée</size>", 1);
             }
 
             if (diver.Controls.Restart.WasPressedThisFrame() && ended) { Restart(); return; }

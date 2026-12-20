@@ -139,6 +139,7 @@ window.SimudiveVR = (() => {
       // modifiables pendant la plongée
       sac: Math.round((d.sacVoulu || d.sac) * 10) / 10,
       essouf: Math.round(d.vars.essouf), panique: Math.round(d.vars.panique),
+      sansAide: document.body.classList.contains('noaid') ? 1 : 0,
       courant: env.courant, tEau: env.tEau, visib: Math.max(3, Math.min(35, env.visib)),
       ...currentMessage(d.i),
     };

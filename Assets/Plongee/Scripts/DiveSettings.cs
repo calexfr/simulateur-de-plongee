@@ -24,6 +24,8 @@ namespace PlongeeVR
         public Vector3 Current;
         /// <summary>Essoufflement ou panique, de 0 à 1 : la respiration s'accélère.</summary>
         public float Breathless;
+        /// <summary>Faux : le DP a coupé l'aide à la stabilisation.</summary>
+        public bool StabAid = true;
     }
 
     /// <summary>Consignes envoyées par la console Simudive à ce casque (paquet UDP « dp », répété chaque seconde).</summary>
@@ -36,6 +38,8 @@ namespace PlongeeVR
         public float rho, fixe, combiLitres, bloc, pression, fO2, ppo2, pmu, gfL, gfH;
         public bool etanche;
         public float sac, essouf, panique, courant, tEau, visib;
+        /// <summary>1 : aide à la stabilisation coupée. Absent des anciennes consoles, donc active par défaut.</summary>
+        public int sansAide;
         public int msgId;
         public string msg;
 
@@ -62,6 +66,7 @@ namespace PlongeeVR
         {
             s.RestingLitresPerMinute = Mathf.Clamp(sac, 8f, 60f);
             s.WaterCelsius = tEau;
+            s.StabAid = sansAide == 0;
             s.Current = Vector3.forward * CurrentSpeeds[Mathf.Clamp(Mathf.RoundToInt(courant), 0, CurrentSpeeds.Length - 1)];
             s.Breathless = Mathf.Clamp01(Mathf.Max(essouf, panique * 0.7f) / 100f);
         }

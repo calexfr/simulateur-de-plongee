@@ -21,7 +21,6 @@ namespace PlongeeVR
         public const float InwardDegrees = 120f;
 
         const float SafetyStopSeconds = 180f;
-        const float SoloMaxAscentRate = 12f;
         const float ShownAscentRate = 1.5f;  // au-delà, la ligne du bas affiche la vitesse de remontée
         const float FlashSeconds = 5f, FieldSeconds = 4f;
         const float FullBarScale = 0.078f / 0.038f; // la barre du haut prend toute la largeur, comme sur Simudive
@@ -99,9 +98,8 @@ namespace PlongeeVR
             saidDepth = saidHalf = saidReserve = saidTurn = saidTime = saidDeco = saidTwoMinutes = saidAscentTime = false;
         }
 
-        /// <summary>Vitesse de remontée maximale : celle de Simudive quand le DP a lancé la plongée.</summary>
-        static float MaxAscentRate(DiveSettings s, float depth)
-            => s.MaxDepth <= 0f ? SoloMaxAscentRate : depth > 50f ? 20f : depth > 30f ? 15f : depth > 10f ? 10f : 5f;
+        /// <summary>Vitesse de remontée maximale, en m/min : 10 jusqu'à 5 m, puis 5 jusqu'à la surface.</summary>
+        static float MaxAscentRate(float depth) => depth > 50f ? 20f : depth > 30f ? 15f : depth > 5f ? 10f : 5f;
 
         void Update()
         {
@@ -123,7 +121,7 @@ namespace PlongeeVR
         {
             DiveSettings s = diver.State.Settings;
             DecoModel deco = diver.Deco;
-            float bar = diver.State.TankBar, depth = diver.Depth, limit = MaxAscentRate(s, depth);
+            float bar = diver.State.TankBar, depth = diver.Depth, limit = MaxAscentRate(depth);
             bool ascending = diver.AscentRate > ShownAscentRate && depth > 0.3f;
             TooFast = diver.AscentRate > limit && depth > 1f;
             StopDepth = deco.FirstStopDepth;

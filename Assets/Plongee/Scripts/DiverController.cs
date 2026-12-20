@@ -36,6 +36,10 @@ namespace PlongeeVR
         const float EffectiveMass = 150f;
         const float EffortLitresPerMinute = 22f;
         const float HighestHead = -0.15f;
+        // Aide à la stabilisation de Simudive : près de l'équilibre, le plongeur compense tout seul et se cale.
+        const float AidKg = 0.6f, AidDamping = 150f, AidBreath = 0.4f;
+        // Près de la surface, on purge en vidant aussi ses poumons, pour s'immerger.
+        const float ExhaleLitres = 1.2f, ExhaleDepth = 3f;
 
         public DiveInput Controls { get; private set; }
         /// <summary>Réglages de la prochaine plongée : jeu solo par défaut, ou ceux du directeur de plongée.</summary>
@@ -57,6 +61,8 @@ namespace PlongeeVR
         public bool Inflating { get; private set; }
         /// <summary>Débit de purge, de 0 à 1, selon la hauteur de l'inflateur (réglé par Inflator).</summary>
         public float PurgeEfficiency { get; set; } = 1f;
+        /// <summary>Aide à la stabilisation voulue par le plongeur ; le DP peut aussi la couper (Settings.StabAid).</summary>
+        public bool StabAid { get; set; } = true;
         public Vector3 Velocity { get; private set; }
         /// <summary>
         /// Vrai au départ : le plongeur est tenu à sa profondeur, seule sa respiration le fait légèrement bouger
@@ -71,7 +77,7 @@ namespace PlongeeVR
         Quaternion startRotation;
         Vector3 lastLeft, lastRight, leftVelocity, rightVelocity;
         bool turnReady = true;
-        float hapticTimer, holdY, planTimer;
+        float hapticTimer, holdY, planTimer, purgeHeld, exhaled;
 
         void Awake()
         {
@@ -106,7 +112,7 @@ namespace PlongeeVR
             Deco.Plan(Depth);
             HoldingStart = true;
             holdY = transform.position.y;
-            DiveSeconds = AscentRate = Effort = 0f;
+            DiveSeconds = AscentRate = Effort = purgeHeld = exhaled = 0f;
             Velocity = Vector3.zero;
             lastLeft = leftHand.localPosition;
             lastRight = rightHand.localPosition;
@@ -137,7 +143,7 @@ namespace PlongeeVR
                 // Tenu à la profondeur de départ, avec le petit balancement de la respiration.
                 force += Vector3.up * ((holdY + LungLitres * 0.08f - transform.position.y) * 60f - Velocity.y * 40f);
             else
-                force += Vector3.up * (State.NetBuoyancyKg(Depth, LungLitres) * 9.81f);
+                force += Vector3.up * Lift(force.y, dt);
             // Le courant emporte le plongeur : l'eau freine son mouvement par rapport à elle, pas au fond.
             force += Drag(HoldingStart ? Velocity : Velocity - Settings.Current);
             Velocity += force / EffectiveMass * dt;
@@ -149,6 +155,21 @@ namespace PlongeeVR
             planTimer -= dt;
             if (planTimer <= 0f) { planTimer = 1f; Deco.Plan(Depth); }
             DiveSeconds += dt;
+        }
+
+        /// <summary>Poussée verticale, en newtons, aide à la stabilisation comprise ; swim = poussée verticale des palmes et des bras.</summary>
+        float Lift(float swim, float dt)
+        {
+            bool emptying = Controls.Deflate.IsPressed() && Depth < ExhaleDepth && State.TankBar > 0f;
+            exhaled = Mathf.Lerp(exhaled, emptying ? ExhaleLitres : 0f, 1f - Mathf.Exp(-dt / (emptying ? 0.8f : 1.5f)));
+            if (!StabAid || !Settings.StabAid || Depth < 0.5f || exhaled > 0.1f)
+                return State.NetBuoyancyKg(Depth, LungLitres - exhaled) * 9.81f;
+
+            float kg = State.NetBuoyancyKg(Depth, 0f), off = Mathf.Abs(kg);
+            float lift = (Mathf.Sign(kg) * Mathf.Max(0f, off - AidKg) + Settings.WaterDensity * LungLitres * AidBreath) * 9.81f;
+            // L'amortissement s'efface quand on palme vers le haut ou le bas : il ne doit pas retenir le plongeur.
+            float still = 1f - Mathf.Clamp01(Mathf.Abs(swim) / 30f);
+            return lift - AidDamping * Mathf.Max(0f, 1f - off / AidKg) * still * Velocity.y;
         }
 
         Vector3 SwimForce(float dt)
@@ -235,7 +256,8 @@ namespace PlongeeVR
         void UpdateBcd(float dt)
         {
             bool inflating = Controls.Inflate.IsPressed() && State.Inflate(Depth, dt);
-            bool deflating = !inflating && Controls.Deflate.IsPressed() && State.Deflate(Depth, dt * PurgeEfficiency);
+            purgeHeld = Controls.Deflate.IsPressed() ? purgeHeld + dt : 0f;
+            bool deflating = !inflating && Controls.Deflate.IsPressed() && State.Deflate(Depth, dt * PurgeEfficiency, purgeHeld);
             Venting = deflating;
             Inflating = inflating;
             SetInflateSound(inflating || deflating);

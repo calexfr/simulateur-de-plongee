@@ -24,7 +24,8 @@ Réalisé avec Unity 6 (6000.3.26f1), URP et OpenXR.
 | Manette | Commande | Action |
 |---|---|---|
 | Gauche | **X** | Gonfler la stab (monter) |
-| Gauche | **Y** | Purger la stab (descendre), inflateur à hauteur d'épaule |
+| Gauche | **Y** | Purger la stab (descendre), inflateur à hauteur d'épaule ; bref = doux, maintenu = rapide |
+| Gauche | **Clic du stick** | Couper ou remettre l'aide à la stabilisation (le DP peut aussi la couper) |
 | Droite | **Stick** | Palmer vers où l'on regarde |
 | Droite | **A** | Allumer ou éteindre la lampe, tenue dans la main droite : elle éclaire là où on la pointe |
 | Droite | **B** | Nouvelle plongée, une fois la plongée terminée |
@@ -35,7 +36,7 @@ Pour tourner, on tourne la tête ou le corps.
 ### Essai sur ordinateur, sans casque
 
 Clavier AZERTY, en mode Play : `Z` `Q` `S` `D` pour palmer, clic droit + souris pour regarder,
-`Espace` pour gonfler, `C` pour purger, `Maj` pour lever l'inflateur, `L` pour la lampe, `R` pour recommencer.
+`Espace` pour gonfler, `C` pour purger, `Maj` pour lever l'inflateur, `G` pour l'aide stab, `L` pour la lampe, `R` pour recommencer.
 
 ## Jouer à deux et suivre la plongée sur un ordinateur
 

@@ -7,8 +7,10 @@ namespace PlongeeVR
     {
         public const float BcdMaxLitres = 16f;
         const float AirKgPerLitre = 0.00122f;
-        const float InflateLitresPerSecond = 1.2f;
-        const float DeflateLitresPerSecond = 2.0f;
+        const float InflateLitresPerSecond = 1.6f;
+        // Purge douce par petites touches, qui accélère quand on garde le bouton enfoncé (comme dans Simudive).
+        const float DeflateLitresPerSecond = 0.6f, DeflateMaxLitresPerSecond = 2.0f;
+        const float DeflateGentleSeconds = 0.5f, DeflateRampSeconds = 1.5f;
 
         /// <summary>Réglages de cette plongée : ceux du jeu solo, ou ceux du directeur de plongée.</summary>
         public DiveSettings Settings { get; }
@@ -52,10 +54,13 @@ namespace PlongeeVR
             return true;
         }
 
-        public bool Deflate(float depth, float seconds)
+        /// <summary>Purge le gilet ; heldSeconds = durée d'appui sur le bouton.</summary>
+        public bool Deflate(float depth, float seconds, float heldSeconds = 0f)
         {
             if (BcdSurfaceLitres <= 0f) return false;
-            BcdSurfaceLitres = Math.Max(0f, BcdSurfaceLitres - DeflateLitresPerSecond * AmbientBar(depth) * seconds);
+            float ramp = Math.Min(1f, Math.Max(0f, (heldSeconds - DeflateGentleSeconds) / DeflateRampSeconds));
+            float rate = DeflateLitresPerSecond + (DeflateMaxLitresPerSecond - DeflateLitresPerSecond) * ramp;
+            BcdSurfaceLitres = Math.Max(0f, BcdSurfaceLitres - rate * AmbientBar(depth) * seconds);
             return true;
         }
 

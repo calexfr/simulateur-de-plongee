@@ -8,7 +8,7 @@ namespace PlongeeVR
     {
         readonly InputActionMap map = new InputActionMap("Plongee");
 
-        public readonly InputAction Fins, Turn, Inflate, Deflate, Lamp, Restart, GripLeft, GripRight, TriggerLeft, TriggerRight;
+        public readonly InputAction Fins, Turn, Inflate, Deflate, Lamp, Restart, Aid, GripLeft, GripRight, TriggerLeft, TriggerRight;
 
         public DiveInput()
         {
@@ -24,6 +24,7 @@ namespace PlongeeVR
             Deflate = Button("Purger", "<XRController>{LeftHand}/{SecondaryButton}", "<Keyboard>/c");
             Lamp = Button("Lampe", "<XRController>{RightHand}/{PrimaryButton}", "<Keyboard>/l");
             Restart = Button("Recommencer", "<XRController>{RightHand}/{SecondaryButton}", "<Keyboard>/r");
+            Aid = Button("Aide stab", "<XRController>{LeftHand}/{Primary2DAxisClick}", "<Keyboard>/g");
             GripLeft = Axis("Prise gauche", "<XRController>{LeftHand}/{Grip}");
             GripRight = Axis("Prise droite", "<XRController>{RightHand}/{Grip}");
             TriggerLeft = Axis("Gachette gauche", "<XRController>{LeftHand}/{Trigger}");

@@ -2,11 +2,12 @@
 
 **Deux plongeurs dans des casques Meta Quest, un directeur de plongée (DP) sur un ordinateur.**
 
-Simudive VR relie deux projets :
+Simudive VR est la version en réalité virtuelle de **[Simudive](https://simudive.com)**, le simulateur pédagogique
+d'Alexandre :
 
-- le **simulateur de plongée en réalité virtuelle** de **Fabrice Meuzeret**, qui fait tout ce qu'on voit et vit
-  dans le casque : [meuzer01/simulateur-de-plongee](https://github.com/meuzer01/simulateur-de-plongee) ;
-- **[Simudive](https://simudive.com)**, le simulateur pédagogique d'Alexandre, qui devient ici la **console du DP**.
+- **Fabrice Meuzeret** est parti de Simudive pour créer le **simulateur de plongée en réalité virtuelle**, c'est-à-dire
+  ce qu'on voit et vit dans le casque : [meuzer01/simulateur-de-plongee](https://github.com/meuzer01/simulateur-de-plongee) ;
+- **Simudive** y est maintenant relié et devient la **console du DP**. Le développement continue ici, avec l'accord de Fabrice.
 
 Réalisé avec Unity 6 (6000.3.26f1), URP et OpenXR. Essayé sur Meta Quest 2.
 
@@ -179,7 +180,7 @@ Le serveur utilise le port **8080** pour la page et le port **47810** (UDP) pour
 
 1. Installer la même version du jeu sur les deux casques (voir *Installer sur un casque* plus bas).
 2. Vérifier que les deux casques et l'ordinateur sont sur le même Wi-Fi, et que le serveur tourne.
-3. **Deux personnes mettent chacune un casque**, puis lancent **Plongee VR** depuis la Bibliothèque
+3. **Deux personnes mettent chacune un casque**, puis lancent **Simudive VR** depuis la Bibliothèque
    (rubrique *Sources inconnues*).
    - Les deux casques doivent être **portés en même temps** : un Quest met le jeu en pause dès qu'on l'enlève de la tête.
    - Lancer le jeu depuis le casque, et pas à distance depuis l'ordinateur : sinon il démarre sans le son.
@@ -235,7 +236,7 @@ Avec plus de deux casques, cliquer sur un nom en haut de la page l'affiche dans 
 2. Brancher le casque en USB, le mettre sur la tête et accepter **« Autoriser le débogage USB »**
    en cochant *Toujours autoriser depuis cet ordinateur*.
 3. Dans Unity : *File > Build And Run* (plateforme Android).
-   Ou, avec un APK déjà construit : `adb install -r Builds/PlongeeVR.apk`.
+   Ou, avec un APK déjà construit : `adb install -r Builds/SimudiveVR.apk`.
 
 ## Organisation
 

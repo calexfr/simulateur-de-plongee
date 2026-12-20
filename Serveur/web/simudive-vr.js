@@ -13,6 +13,9 @@ window.SimudiveVR = (() => {
 
   const online = h => !!h && performance.now() - h.seen < OFFLINE_MS;
   const headset = i => (slots[i] ? headsets.get(slots[i]) : null) || null;
+  // Le casque renvoie le numéro de la plongée dont il a appliqué les réglages. Avant, il finit encore l'ancienne.
+  // L'appli d'origine de Fabrice ne l'envoie pas : on la suit telle quelle.
+  const ready = h => h.p.session === undefined || h.p.session === session;
   const labelOf = (id, h) => (h && h.name) || ('Casque ' + id);
 
   /* ---------- réception ---------- */
@@ -37,9 +40,10 @@ window.SimudiveVR = (() => {
   /* Les tissus avancent avec le temps de plongée du casque, à chaque paquet :
      le calcul reste juste même si l'onglet de la console est caché. */
   function track(i, h) {
-    const t = +h.p.time || 0, before = h.tissueTime;
+    const t = +h.p.time || 0, before = h.ready ? h.tissueTime : null;
+    h.ready = ready(h);
     h.tissueTime = t;
-    if (!api || before === null || api.state.phase !== 'dive') return;
+    if (!api || before === null || !h.ready || api.state.phase !== 'dive') return;
     const d = api.divers()[i];
     if (!d) return;
     if (t + 1 < before) {
@@ -69,7 +73,7 @@ window.SimudiveVR = (() => {
   /* ---------- remplace la physique de Simudive ---------- */
   function step(d, dt) {
     const h = headset(d.i);
-    if (!h || !h.p) return;
+    if (!h || !h.p || !ready(h)) return;
     const p = h.p, depth = Math.max(0, +p.depth || 0), env = api.env();
     // Lissage court entre deux paquets (5 par seconde).
     d.depth += (depth - d.depth) * (1 - Math.exp(-dt / 0.12));
@@ -180,7 +184,7 @@ window.SimudiveVR = (() => {
       if (document.activeElement !== sel) sel.value = slots[i] || '';
       dot.style.background = on ? '#3ddc84' : h ? '#ef476f' : '#6b7785';
       const battery = h && h.p && h.p.battery > 0 ? ' · ' + Math.round(h.p.battery * 100) + ' %' : '';
-      info.textContent = !linkOk ? 'serveur injoignable' : !ordersOk ? 'consignes non transmises' : !h ? 'en attente' : (on ? 'en direct' : 'hors ligne') + battery;
+      info.textContent = !linkOk ? 'serveur injoignable' : !ordersOk ? 'consignes non transmises' : !h ? 'en attente' : (!on ? 'hors ligne' : api.state.phase === 'dive' && !ready(h) ? 'réglages en attente' : 'en direct') + battery;
     });
   }
 
